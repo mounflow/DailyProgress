@@ -10,6 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import com.dailyprogress.app.ui.components.DatePickerField
+import com.dailyprogress.app.ui.components.FormRow
 import java.time.LocalDate
 
 data class TaskFormState(val taskId: Long?, val title: String, val date: LocalDate, val error: String?)
@@ -39,7 +40,7 @@ fun TaskDialog(
                 if (state.error != null) {
                     Text(state.error, color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("task-error"))
                 }
-                DatePickerField("日期", state.date, onChange = { date -> if (date != null) onDateChange(date) })
+                FormRow("日期", last = true) { DatePickerField(state.date, onChange = { date -> if (date != null) onDateChange(date) }) }
             }
         },
         confirmButton = {
