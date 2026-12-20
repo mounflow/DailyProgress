@@ -263,6 +263,33 @@ object StatsCalculator {
         return cells
     }
 
+    /**
+     * 把目标期拆成一个个整月，从开始日期所在的月到截止日期所在的月，按时间先后。
+     * 每个月只含目标期内的日子：开始日期之前、截止日期之后的日子不算。
+     * cells 是 historyCells(history, goal.startDate, goal.endDate, today) 的结果：今天及之前的日子有格子，之后的日子没有，state 记成 null。
+     * 截止日期早于开始日期时是空表。
+     */
+    fun goalMonths(goal: StageGoal, cells: List<PlanHistoryCell>): List<GoalMonth> {
+        if (goal.startDate.isAfter(goal.endDate)) return emptyList()
+        val byDate = cells.associateBy { it.date }
+        val months = mutableListOf<GoalMonth>()
+        var month = YearMonth.from(goal.startDate)
+        val last = YearMonth.from(goal.endDate)
+        while (!month.isAfter(last)) {
+            val from = maxOf(month.atDay(1), goal.startDate)
+            val to = minOf(month.atEndOfMonth(), goal.endDate)
+            val days = mutableListOf<GoalDay>()
+            var day = from
+            while (!day.isAfter(to)) {
+                days += GoalDay(day, byDate[day]?.state)
+                day = day.plusDays(1)
+            }
+            months += GoalMonth(month, days)
+            month = month.plusMonths(1)
+        }
+        return months
+    }
+
     /** 每周 N 次的某一天算不算完成：仅打卡有记录就算；有目标的要达到目标（部分完成不计入完成率） */
     private fun isWeeklyDone(history: PlanHistory, day: LocalDate): Boolean {
         if (!ScheduleRules.isActive(history, day)) return false
