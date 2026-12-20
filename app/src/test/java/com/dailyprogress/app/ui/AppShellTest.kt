@@ -2,6 +2,10 @@ package com.dailyprogress.app.ui
 
 import android.graphics.Color
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.unit.dp
@@ -18,6 +22,7 @@ import com.dailyprogress.app.domain.model.ScheduleType
 import com.dailyprogress.app.domain.model.ValueType
 import kotlinx.coroutines.runBlocking
 import com.dailyprogress.app.MainActivity
+import com.dailyprogress.app.ui.theme.LightAppColors
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Rule
@@ -105,5 +110,32 @@ class AppShellTest {
         compose.onNodeWithTag("page-plan-detail").assertIsDisplayed()
         compose.onNodeWithTag("stage-card").performClick()
         compose.onNodeWithTag("page-stage-goal").assertIsDisplayed()
+    }
+
+    @Test fun `the selected tab has a tinted pill behind its icon and the others do not`() {
+        compose.onNodeWithTag("page-today").assertIsDisplayed()
+        compose.onNodeWithTag("tab-today").assertIsSelected()
+        compose.onNodeWithTag("tab-plans").assertIsNotSelected()
+        // 标签高 64dp，胶囊贴着上面：胶囊中心离标签中心向上 9dp；向右 22dp 出了图标、还在胶囊里
+        assertColour(LightAppColors.tint, compose.px(compose.onNodeWithTag("tab-today"), dx = 22.dp, dy = -9.dp), "选中的标签")
+        assertColour(LightAppColors.card, compose.px(compose.onNodeWithTag("tab-plans"), dx = 22.dp, dy = -9.dp), "没选中的标签")
+        assertColour(LightAppColors.onTint, textColorOf(compose.onNodeWithText("今日", useUnmergedTree = true)), "选中的标签的字")
+    }
+
+    @Test fun `the tab bar is white, has rounded top corners, and leaves room for the system navigation bar`() {
+        val tab = compose.onNodeWithTag("tab-today")
+        val b = tab.getBoundsInRoot()
+        assertColour(LightAppColors.card, compose.px(tab, dx = 2.dp, dy = 30.dp), "标签栏")
+        assertFalse("左上角还是方的", Px.same(LightAppColors.card, compose.px(tab, dx = -((b.right - b.left) / 2 - 0.5.dp), dy = -((b.bottom - b.top) / 2 - 0.5.dp))))
+        val decor = compose.activity.window.decorView
+        val bottom = with(compose.density) { 48.dp.roundToPx() }
+        val insets = WindowInsetsCompat.Builder()
+            .setInsets(WindowInsetsCompat.Type.navigationBars(), Insets.of(0, 0, 0, bottom))
+            .setVisible(WindowInsetsCompat.Type.navigationBars(), true)
+            .build()
+        compose.runOnUiThread { ViewCompat.dispatchApplyWindowInsets(decor, insets) }
+        compose.waitForIdle()
+        val rootHeight = with(compose.density) { compose.onRoot().fetchSemanticsNode().size.height.toDp() }
+        assertEquals((rootHeight - 48.dp).value, compose.onNodeWithTag("tab-today").getBoundsInRoot().bottom.value, 0.01f)
     }
 }

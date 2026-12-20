@@ -8,14 +8,13 @@ import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material3.Icon
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
+import com.dailyprogress.app.ui.components.AppTab
+import com.dailyprogress.app.ui.components.AppTabBar
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
@@ -42,39 +41,27 @@ import com.dailyprogress.app.ui.plans.StageGoalViewModel
 import com.dailyprogress.app.ui.today.TodayScreen
 import com.dailyprogress.app.ui.today.TodayViewModel
 
-private data class Tab(val route: String, val label: String, val icon: ImageVector, val tag: String)
-
-private val tabs = listOf(
-    Tab(Routes.TODAY, "今日", Icons.Filled.Home, "tab-today"),
-    Tab(Routes.PLANS, "计划", Icons.AutoMirrored.Filled.List, "tab-plans"),
-    Tab(Routes.WORKSPACE, "工作区", Icons.Filled.Edit, "tab-workspace"),
-    Tab(Routes.STATS, "统计", Icons.Filled.DateRange, "tab-stats"),
+private val appTabs = listOf(
+    AppTab(Routes.TODAY, "今日", Icons.Filled.Home, "tab-today"),
+    AppTab(Routes.PLANS, "计划", Icons.AutoMirrored.Filled.List, "tab-plans"),
+    AppTab(Routes.WORKSPACE, "工作区", Icons.Filled.Edit, "tab-workspace"),
+    AppTab(Routes.STATS, "统计", Icons.Filled.DateRange, "tab-stats"),
 )
 
 @Composable
 fun AppShell(container: AppContainer) {
     val navController = rememberNavController()
     val route = navController.currentBackStackEntryAsState().value?.destination?.route
-    val showTabs = tabs.any { it.route == route }
+    val showTabs = appTabs.any { it.route == route }
     Scaffold(bottomBar = {
         if (showTabs) {
-            NavigationBar {
-                tabs.forEach { tab ->
-                    NavigationBarItem(
-                        selected = route == tab.route,
-                        onClick = {
-                            navController.navigate(tab.route) {
-                                popUpTo(Routes.TODAY) { saveState = true }
-                                launchSingleTop = true
-                                restoreState = true
-                            }
-                        },
-                        icon = { Icon(tab.icon, contentDescription = null) },
-                        label = { Text(tab.label) },
-                        modifier = Modifier.testTag(tab.tag),
-                    )
+            AppTabBar(selected = route ?: Routes.TODAY, tabs = appTabs, onSelect = { tab ->
+                navController.navigate(tab) {
+                    popUpTo(Routes.TODAY) { saveState = true }
+                    launchSingleTop = true
+                    restoreState = true
                 }
-            }
+            })
         }
     }) { padding ->
         // 底部标签栏已经给系统导航栏让过位，页面里面不再重复留
