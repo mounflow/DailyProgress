@@ -71,7 +71,7 @@
 
   写法：月份从 `YearMonth.from(goal.startDate)` 走到 `YearMonth.from(goal.endDate)`；每个月的日子从 `maxOf(当月 1 号, goal.startDate)` 走到 `minOf(当月月末, goal.endDate)`；状态从 `cells.associateBy { it.date }` 里取，取不到就是 null。
 
-- [ ] **Step 1: 写失败的测试** `GoalMonthsTest.kt`（纯 JUnit，不要 Robolectric）
+- [x] **Step 1: 写失败的测试** `GoalMonthsTest.kt`（纯 JUnit，不要 Robolectric）
 
   ```kotlin
   class GoalMonthsTest {
@@ -116,19 +116,19 @@
   }
   ```
 
-- [ ] **Step 2: 运行，确认失败**
+- [x] **Step 2: 运行，确认失败**
 
   Run: `./gradlew :app:testDebugUnitTest --tests "com.dailyprogress.app.domain.stats.GoalMonthsTest"`
   Expected: 编译失败，`Unresolved reference: goalMonths`、`GoalDay`。
 
-- [ ] **Step 3: 实现** `GoalMonth.kt` 和 `StatsCalculator.goalMonths`。
+- [x] **Step 3: 实现** `GoalMonth.kt` 和 `StatsCalculator.goalMonths`。
 
-- [ ] **Step 4: 运行，确认通过**
+- [x] **Step 4: 运行，确认通过**
 
   Run: `./gradlew :app:testDebugUnitTest --tests "com.dailyprogress.app.domain.stats.*"`
   Expected: 全部通过。
 
-- [ ] **Step 5: 提交**
+- [x] **Step 5: 提交**
 
   ```bash
   git add app/src/main/java/com/dailyprogress/app/domain/stats/GoalMonth.kt app/src/main/java/com/dailyprogress/app/domain/stats/StatsCalculator.kt app/src/test/java/com/dailyprogress/app/domain/stats/GoalMonthsTest.kt
@@ -194,7 +194,7 @@
 
   `AppContainer`：`val observeStageGoal = ObserveStageGoal(planRepository, computeDispatcher)`，`fun stageGoalViewModel(planId: Long) = StageGoalViewModel(planId, observeStageGoal, clock)`。
 
-- [ ] **Step 1: 写失败的测试**
+- [x] **Step 1: 写失败的测试**
 
   `FormattingTest.kt` 加一个（`goal(...)` 是这个类里已有的辅助函数）：
 
@@ -308,19 +308,19 @@
   }
   ```
 
-- [ ] **Step 2: 运行，确认失败**
+- [x] **Step 2: 运行，确认失败**
 
   Run: `./gradlew :app:testDebugUnitTest --tests "com.dailyprogress.app.ui.plans.StageGoalViewModelTest" --tests "com.dailyprogress.app.domain.stats.FormattingTest"`
   Expected: 编译失败，`Unresolved reference: goalRange`、`stageGoalViewModel`。
 
-- [ ] **Step 3: 实现** `Formatting.goalRange`、`ObserveStageGoal`、`StageGoalViewModel`、`AppContainer` 的两处。
+- [x] **Step 3: 实现** `Formatting.goalRange`、`ObserveStageGoal`、`StageGoalViewModel`、`AppContainer` 的两处。
 
-- [ ] **Step 4: 运行，确认通过**
+- [x] **Step 4: 运行，确认通过**
 
   Run: `./gradlew :app:testDebugUnitTest --tests "com.dailyprogress.app.ui.plans.*" --tests "com.dailyprogress.app.domain.stats.*"`
   Expected: 全部通过。
 
-- [ ] **Step 5: 提交**
+- [x] **Step 5: 提交**
 
   ```bash
   git add app/src/main/java/com/dailyprogress/app/domain/stats/Formatting.kt app/src/main/java/com/dailyprogress/app/domain/usecase/plan/ObserveStageGoal.kt app/src/main/java/com/dailyprogress/app/ui/plans/StageGoalViewModel.kt app/src/main/java/com/dailyprogress/app/di/AppContainer.kt app/src/test/java/com/dailyprogress/app/domain/stats/FormattingTest.kt app/src/test/java/com/dailyprogress/app/ui/plans/StageGoalViewModelTest.kt
@@ -353,7 +353,7 @@
   - 一格（标签 `goal-cell-$date`）是 `pitch` 见方的 `Box`：今天的话里面先放一个铺满、带边框的 `Box`（标签 `goal-today`），再放上色的那一层，今天留 2dp 的缝，其余留 1dp。
   - 月份标签和星期标签的降级规则各用 `rememberTextMeasurer` 量一次文字宽度再决定。
 
-- [ ] **Step 1: 写失败的测试** `MonthGridTest.kt`
+- [x] **Step 1: 写失败的测试** `MonthGridTest.kt`
 
   ```kotlin
   @RunWith(RobolectricTestRunner::class)
@@ -386,7 +386,7 @@
       @Test fun `calendars run four to a row, in order, with the year on the first one and on January`() {
           show()
           val labels = compose.onAllNodes(hasText("月", substring = true)).fetchSemanticsNodes().map { it.config[SemanticsProperties.Text].first().text }
-          assertEquals(listOf("2026年12月", "1月", "2月", "3月", "4月", "5月", "6月", "7月", "8月", "9月", "10月", "11月", "12月"), labels)
+          assertEquals(listOf("2026年12月", "2027年1月", "2月", "3月", "4月", "5月", "6月", "7月", "8月", "9月", "10月", "11月", "12月"), labels)
           val dec = block("2026-12")
           assertDp(84f, dec.right - dec.left)
           // 第一行：1、2、3 月和 12 月顶边对齐，左边依次差 92dp（84 + 8）
@@ -396,7 +396,7 @@
           }
           // 第二行从头开始，在第一行最高的月历下面 12dp
           assertDp(0f, block("2027-04").left - dec.left)
-          assertDp((dec.height + 12.dp).value, block("2027-04").top - dec.top)
+          assertDp((dec.bottom - dec.top + 12.dp).value, block("2027-04").top - dec.top)
           // 第 13 个月历自己占第四行
           assertDp(0f, block("2027-12").left - dec.left)
           assertTrue((block("2027-12").top - block("2027-11").bottom) >= 12.dp)
@@ -419,7 +419,7 @@
       @Test fun `a six-week month pushes the next row of calendars down`() {
           show()
           val may = block("2027-05")
-          assertDp(60f, cell("2027-05-31").top - cell("2027-05-03").top)           // 2027-05-01 是周六，31 日在第 6 行
+          assertDp(60f, cell("2027-05-31").top - cell("2027-05-01").top)           // 2027-05-01 是周六，在第 1 行；31 日在第 6 行
           assertDp(0f, cell("2027-05-31").left - may.left)                           // 周一
           assertDp(12f, may.bottom - block("2027-04").bottom)                       // 同一行里比 4 月（5 行）高一行
           assertDp(12f, block("2027-08").top - may.bottom)                           // 下一行在它下面 12dp
@@ -522,21 +522,21 @@
   }
   ```
 
-- [ ] **Step 2: 运行，确认失败**
+- [x] **Step 2: 运行，确认失败**
 
   Run: `./gradlew :app:testDebugUnitTest --tests "com.dailyprogress.app.ui.components.MonthGridTest"`
   Expected: 编译失败，`Unresolved reference: MonthGrid`。
 
-- [ ] **Step 3: 实现** `MonthGrid.kt`。
+- [x] **Step 3: 实现** `MonthGrid.kt`。
 
-- [ ] **Step 4: 运行，确认通过**
+- [x] **Step 4: 运行，确认通过**
 
   Run: `./gradlew :app:testDebugUnitTest --tests "com.dailyprogress.app.ui.components.*"`
   Expected: 全部通过。
 
-- [ ] **Step 5: 证明颜色测试是真的在测颜色**：把 `MonthGrid` 里未完成的颜色临时改成 `primary`，只跑 `cell colours follow the state …`，应当失败在 12-22 那一格；改回来，`git diff` 确认没有残留。
+- [x] **Step 5: 证明颜色测试是真的在测颜色**：把 `MonthGrid` 里未完成的颜色临时改成 `primary`，只跑 `cell colours follow the state …`，应当失败在 12-22 那一格；改回来，`git diff` 确认没有残留。
 
-- [ ] **Step 6: 提交**
+- [x] **Step 6: 提交**
 
   ```bash
   git add app/src/main/java/com/dailyprogress/app/ui/components/MonthGrid.kt app/src/test/java/com/dailyprogress/app/ui/components/MonthGridTest.kt
@@ -570,7 +570,7 @@
   - `data.goal == null`：“这个计划没有阶段目标”。
   - 其余：一个可上下滚动、内边距 16dp 的 `Column`：`StageGoalCard(goal, heading = "阶段目标")`（不传 `onClick`）；16dp；“整个目标期的记录”（`titleSmall`）；`Formatting.goalRange(goal)`（`labelMedium`、`onSurfaceVariant`）；8dp；`MonthGrid(data.months, data.today, Modifier.fillMaxWidth())`。
 
-- [ ] **Step 1: 写失败的测试** `StageGoalScreenTest.kt`
+- [x] **Step 1: 写失败的测试** `StageGoalScreenTest.kt`
 
   ```kotlin
   @RunWith(RobolectricTestRunner::class)
@@ -651,19 +651,19 @@
   }
   ```
 
-- [ ] **Step 2: 运行，确认失败**
+- [x] **Step 2: 运行，确认失败**
 
   Run: `./gradlew :app:testDebugUnitTest --tests "com.dailyprogress.app.ui.plans.StageGoalScreenTest"`
   Expected: 编译失败，`Unresolved reference: StageGoalContent`。
 
-- [ ] **Step 3: 实现** `StageGoalScreen.kt`。这一页还不能从界面上进来，路由在任务 5 里接。
+- [x] **Step 3: 实现** `StageGoalScreen.kt`。这一页还不能从界面上进来，路由在任务 5 里接。
 
-- [ ] **Step 4: 运行，确认通过**
+- [x] **Step 4: 运行，确认通过**
 
   Run: `./gradlew :app:testDebugUnitTest --tests "com.dailyprogress.app.ui.plans.*"`
   Expected: 全部通过。
 
-- [ ] **Step 5: 提交**
+- [x] **Step 5: 提交**
 
   ```bash
   git add app/src/main/java/com/dailyprogress/app/ui/plans/StageGoalScreen.kt app/src/test/java/com/dailyprogress/app/ui/plans/StageGoalScreenTest.kt
@@ -710,17 +710,20 @@
 
   `AppNavHost` 里照 `Routes.PLAN_DETAIL` 那一段再加一个 `composable(Routes.PLAN_GOAL, arguments = …)`，取 `planId`，建 `container.stageGoalViewModel(planId)`，`StageGoalScreen(vm, onBack = { navController.popBackStack() })`。今日页传 `onOpenGoal = { navController.navigate(Routes.planGoal(it)) }`，计划详情页传 `onOpenGoal = { navController.navigate(Routes.planGoal(planId)) }`。
 
-- [ ] **Step 1: 写失败的测试**
+- [x] **Step 1: 写失败的测试**
 
-  `StageGoalCardTest.kt`。能点的卡片在语义上会合并成一点，文字节点要到 `useUnmergedTree = true` 的那棵树里才找得到自己。所以先把两个显示函数和三个取文字节点的辅助函数改成下面这样（真实的卡片都能点，排版测试要在能点的卡片上做）：
+  `StageGoalCardTest.kt`。能点的卡片在语义上会合并成一点，卡片里自己的文字、进度条的标签、箭头都只存在于没合并的那棵语义树里（`useUnmergedTree = true`）。所以先把两个显示函数改成能点的，再加三个取节点的辅助函数（真实的卡片都能点，排版测试要在能点的卡片上做）：
 
   ```kotlin
   private fun show(g: StageGoal, onClick: (() -> Unit)? = {}) {
       compose.setContent { DailyProgressTheme { StageGoalCard(g, Modifier.padding(16.dp), onClick = onClick) } }
   }
   // showLarge 同样加参数 onClick: (() -> Unit)? = {} 并传给卡片
-  private fun text(text: String) = compose.onNodeWithText(text, useUnmergedTree = true)
-  // layoutOf、assertWholeInside 和两个窄屏测试里所有 onNodeWithText(…) 都改成 text(…)
+  private fun text(text: String) = compose.onNode(hasText(text), useUnmergedTree = true)
+  private fun tag(tag: String) = compose.onNodeWithTag(tag, useUnmergedTree = true)
+  private fun chevron() = compose.onNode(hasContentDescription("查看整个目标期的记录"), useUnmergedTree = true)
+  // 这个类里取文字都用 text(…)，取 stage-card / stage-fill / stage-bar / stage-marker / stage-time / stage-pace 都用 tag(…)
+  // （`onNodeWithText("…", useUnmergedTree = true)`、`onNodeWithTag("…", useUnmergedTree = true)` 这样的写法在这里同样能用）
   ```
 
   再加三个测试：
@@ -729,15 +732,15 @@
   @Test fun `a card that can open the goal page shows a chevron and calls back`() {
       var opened = 0
       show(goal, onClick = { opened++ })
-      compose.onNodeWithContentDescription("查看整个目标期的记录").assertIsDisplayed()
-      compose.onNodeWithTag("stage-card").assertHasClickAction().performClick()
+      chevron().assertIsDisplayed()
+      tag("stage-card").assertHasClickAction().performClick()
       assertEquals(1, opened)
   }
 
   @Test fun `a card that opens nothing has no chevron and cannot be tapped`() {
       show(goal, onClick = null)
-      compose.onNodeWithContentDescription("查看整个目标期的记录").assertDoesNotExist()
-      compose.onNodeWithTag("stage-card").assertHasNoClickAction()
+      chevron().assertDoesNotExist()
+      tag("stage-card").assertHasNoClickAction()
   }
 
   @Test
@@ -746,8 +749,8 @@
       showLarge(goal, 272.dp)                                  // 今日页有两张卡片时每张的宽度
       assertWholeInside("23.5%")
       val percent = text("23.5%").getBoundsInRoot()
-      val chevron = compose.onNodeWithContentDescription("查看整个目标期的记录").getUnclippedBoundsInRoot()
-      assertTrue("箭头没有排在百分比右边: $percent / $chevron", chevron.left >= percent.right && chevron.right <= compose.onNodeWithTag("stage-card").getBoundsInRoot().right)
+      val chevron = chevron().getUnclippedBoundsInRoot()
+      assertTrue("箭头没有排在百分比右边: $percent / $chevron", chevron.left >= percent.right && chevron.right <= tag("stage-card").getBoundsInRoot().right)
   }
   ```
 
@@ -758,7 +761,10 @@
       val opened = mutableListOf<Long>()
       val second = goal.copy(planId = 2, title = "背单词")
       compose.setContent { DailyProgressTheme { TodayContent(goalState(listOf(goal, second)), TodayActions(onOpenGoal = { opened += it })) } }
-      compose.onNodeWithContentDescription("查看整个目标期的记录").assertIsDisplayed()
+      // 两张卡片各有一个箭头；第二张在屏幕外，只露出左边一角
+      val chevrons = compose.onAllNodesWithContentDescription("查看整个目标期的记录")
+      assertEquals(2, chevrons.fetchSemanticsNodes().size)
+      chevrons[0].assertIsDisplayed()
       compose.onAllNodesWithTag("stage-card")[0].performClick()
       assertEquals(listOf(1L), opened)
       compose.onAllNodesWithTag("stage-card")[1].performClick()
@@ -766,7 +772,7 @@
   }
   ```
 
-  `PlanDetailScreenTest.kt`：已有的 `a plan with a stage total leads with the goal card` 里，两处 `compose.onAllNodesWithText("阶段", substring = true)` 改成带 `useUnmergedTree = true`（合并以后那个节点的文字不止一句，`assertTextEquals("阶段目标")` 会失败）。再加一个：
+  `PlanDetailScreenTest.kt`：已有的 `a plan with a stage total leads with the goal card` 里，两处 `compose.onAllNodesWithText("阶段", substring = true)` 改成 `compose.onAllNodes(hasText("阶段", substring = true), useUnmergedTree = true)`（卡片能点以后在语义上合并成一点，合并的那棵树里找不到卡片里自己的文字）：。再加一个：
 
   ```kotlin
   @Test fun `tapping the goal card opens the goal page`() {
@@ -793,7 +799,7 @@
       compose.onNodeWithTag("stage-card").performClick()
       compose.waitUntil(5_000) { compose.onAllNodesWithTag("goal-grid").fetchSemanticsNodes().isNotEmpty() }
       compose.onNodeWithTag("page-stage-goal").assertIsDisplayed()
-      compose.onNodeWithTag("tab-plans").assertDoesNotExist()
+      compose.onNodeWithTag("tab-plans").assertDoesNotExist()              // 这一页没有底部标签栏，和计划详情页一样
       compose.onNodeWithContentDescription("返回").performClick()
       compose.onNodeWithTag("page-today").assertIsDisplayed()
 
@@ -805,25 +811,25 @@
   }
   ```
 
-- [ ] **Step 2: 运行，确认失败**
+- [x] **Step 2: 运行，确认失败**
 
   Run: `./gradlew :app:testDebugUnitTest --tests "com.dailyprogress.app.ui.components.StageGoalCardTest" --tests "com.dailyprogress.app.ui.today.TodayScreenTest" --tests "com.dailyprogress.app.ui.plans.PlanDetailScreenTest" --tests "com.dailyprogress.app.ui.AppShellTest"`
   Expected: 编译失败（`onClick` 是多余的命名参数、`onOpenGoal` 没有这个参数）。
 
-- [ ] **Step 3: 实现** `StageGoalCard` 的 `onClick` 和箭头（`Icons.AutoMirrored.Filled.KeyboardArrowRight`，18dp，`onSurfaceVariant`）。卡片文件头上的说明“只读，不点”改掉。
+- [x] **Step 3: 实现** `StageGoalCard` 的 `onClick` 和箭头（`Icons.AutoMirrored.Filled.KeyboardArrowRight`，18dp，`onSurfaceVariant`）。卡片文件头上的说明“只读，不点”改掉。
 
-- [ ] **Step 4: 实现** 两处入口和路由。
+- [x] **Step 4: 实现** 两处入口和路由。
 
-- [ ] **Step 5: 运行，确认通过**
+- [x] **Step 5: 运行，确认通过**
 
   Run: `./gradlew :app:testDebugUnitTest :app:assembleDebug`
   Expected: 全部通过。
 
-- [ ] **Step 6: 改上一份设计里和这件事矛盾的两句话** `docs/superpowers/specs/2026-12-20-stage-goal-design.md`
+- [x] **Step 6: 改上一份设计里和这件事矛盾的两句话** `docs/superpowers/specs/2026-12-20-stage-goal-design.md`
   - 第 2 条里的“卡片只读，不能点进去：今日页只负责记录（PRD 4.3），完整的计划详情照旧从计划页、统计页进。”改成“卡片能点，点开是阶段目标页——整个目标期的热力图，只看不记（见 `2026-12-20-goal-heatmap-design.md`）。今日页仍然只负责记录（PRD 4.3），完整的计划详情照旧从计划页、统计页进。”
   - “考虑过、没选的做法”里的“**卡片可点，跳到计划详情。** 违反“今日页只负责记录”；卡片已经把要看的都放上了，没必要跳。”后面补一句“后来用户要卡片能点、看整个目标期的热力图，点开的改成单独的阶段目标页，不是计划详情。”
 
-- [ ] **Step 7: 提交**
+- [x] **Step 7: 提交**
 
   ```bash
   git add app/src/main/java/com/dailyprogress/app/ui/components/StageGoalCard.kt app/src/main/java/com/dailyprogress/app/ui/today/TodayScreen.kt app/src/main/java/com/dailyprogress/app/ui/plans/PlanDetailScreen.kt app/src/main/java/com/dailyprogress/app/ui/navigation/Routes.kt app/src/main/java/com/dailyprogress/app/ui/navigation/AppNavHost.kt app/src/test/java/com/dailyprogress/app/ui/components/StageGoalCardTest.kt app/src/test/java/com/dailyprogress/app/ui/today/TodayScreenTest.kt app/src/test/java/com/dailyprogress/app/ui/plans/PlanDetailScreenTest.kt app/src/test/java/com/dailyprogress/app/ui/AppShellTest.kt docs/superpowers/specs/2026-12-20-stage-goal-design.md
@@ -838,13 +844,13 @@
 
 手机上留着的演示计划 Pushup（10000 pcs，截止 2027-12-19）正好是一年的目标。手机锁着就请用户解锁，别自己试。
 
-- [ ] **Step 1:** 安装：`~/Android/Sdk/platform-tools/adb install -r app/build/outputs/apk/debug/app-debug.apk`。
-- [ ] **Step 2:** 今日页：卡片百分比右边有箭头。截图 `13a-today-card-arrow`。
-- [ ] **Step 3:** 点卡片，进阶段目标页。核对：卡片左上写“阶段目标”；“整个目标期的记录”和起止日期那一行；13 个月历排成 4 行，铺满宽度；今天那一格有一圈边框；不用滚动就看得全，最后一行离手势条还有余量。截图 `13b-goal-page`。
-- [ ] **Step 4:** 点返回，回到今日页。底部“计划”→ Pushup → 计划详情 → 点卡片，进的是同一页；返回回到计划详情。
-- [ ] **Step 5:** 深色模式再看一遍这一页。截图 `13c-dark-goal-page`；看完恢复浅色（`adb shell cmd uimode night no`）。
-- [ ] **Step 6:** 检查 logcat 没有 `FATAL EXCEPTION`。
-- [ ] **Step 7:** 把这份计划改成做完的样子（勾上步骤；代码和最终实现不一样的地方按最终实现改）；截图和计划一起提交。
+- [x] **Step 1:** 安装：`~/Android/Sdk/platform-tools/adb install -r app/build/outputs/apk/debug/app-debug.apk`。
+- [x] **Step 2:** 今日页：卡片百分比右边有箭头。截图 `13a-today-card-arrow`。
+- [x] **Step 3:** 点卡片，进阶段目标页。核对：卡片左上写“阶段目标”；“整个目标期的记录”和起止日期那一行；13 个月历排成 4 行，铺满宽度；今天那一格有一圈边框；不用滚动就看得全，最后一行离手势条还有余量。截图 `13b-goal-page`。
+- [x] **Step 4:** 点返回，回到今日页。底部“计划”→ Pushup → 计划详情 → 点卡片，进的是同一页；返回回到计划详情。
+- [x] **Step 5:** 深色模式再看一遍这一页。截图 `13c-dark-goal-page`；看完恢复浅色（`adb shell cmd uimode night no`）。
+- [x] **Step 6:** 检查 logcat 没有 `FATAL EXCEPTION`。
+- [x] **Step 7:** 把这份计划改成做完的样子（勾上步骤；代码和最终实现不一样的地方按最终实现改）；截图和计划一起提交。
 
   ```bash
   git add docs/screenshots/13a-today-card-arrow.png docs/screenshots/13b-goal-page.png docs/screenshots/13c-dark-goal-page.png docs/superpowers/plans/2026-12-20-goal-heatmap.md
