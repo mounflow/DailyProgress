@@ -1,35 +1,70 @@
 package com.dailyprogress.app.ui
 
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.platform.ViewRootForTest
 import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.test.SemanticsNodeInteraction
-import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.DpRect
 import org.junit.Assert.assertTrue
 import kotlin.math.abs
+import kotlin.math.ceil
+import kotlin.math.floor
 import kotlin.math.roundToInt
 
-/** 界面测试共用：读一个节点上的像素、读一行字的排版结果。像素用 captureToImage 读，Robolectric NATIVE 下是真实像素 */
+/**
+ * 把这个节点所在的 Compose 根视图**同步**画出来，裁出节点的那一块（按根坐标里的边界取整）。
+ * 不用 captureToImage：它走的是“等窗口画出下一帧再截”的路。Robolectric 下 waitForIdle 之后偶尔还没画出第一帧，
+ * 截到的是一整片窗口底色（2026-12-20 在整套测试里十次里出过两三次，单跑那一个类从来不出）。自己画是同步的，没有这个竞态。
+ */
+internal fun SemanticsNodeInteraction.drawToBitmap(): ImageBitmap {
+    val node = fetchSemanticsNode("Failed to retrieve bounds of the node.")
+    val bounds = node.boundsInRoot
+    val view = (node.root as ViewRootForTest).view
+    val left = floor(bounds.left).toInt().coerceIn(0, view.width)
+    val top = floor(bounds.top).toInt().coerceIn(0, view.height)
+    val width = (ceil(bounds.right).toInt() - left).coerceIn(1, view.width - left)
+    val height = (ceil(bounds.bottom).toInt() - top).coerceIn(1, view.height - top)
+    val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(bitmap)
+    canvas.translate(-left.toFloat(), -top.toFloat())
+    view.draw(canvas)
+    return bitmap.asImageBitmap()
+}
+
+/** 整个页面同步画出来 */
+internal fun ComposeTestRule.drawPage(): ImageBitmap {
+    val view = (onRoot().fetchSemanticsNode().root as ViewRootForTest).view
+    val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+    view.draw(Canvas(bitmap))
+    return bitmap.asImageBitmap()
+}
+
+/** 界面测试共用：读一个节点上的像素、读一行字的排版结果。像素是同步画出来再读的，Robolectric NATIVE 下是真实像素 */
 object Px {
-    /** 节点中心偏移 (dx, dy) 处的颜色 */
+    /** 节点中心偏移 (dx, dy) 处的颜色。dy 为正是往下 */
     fun at(density: Density, node: SemanticsNodeInteraction, dx: Dp = 0.dp, dy: Dp = 0.dp): Color {
-        val bitmap = node.captureToImage()
+        val bitmap = node.drawToBitmap()
         val x = (bitmap.width / 2f + with(density) { dx.roundToPx() }).roundToInt().coerceIn(0, bitmap.width - 1)
         val y = (bitmap.height / 2f + with(density) { dy.roundToPx() }).roundToInt().coerceIn(0, bitmap.height - 1)
         return bitmap.toPixelMap()[x, y]
     }
 
     /** 页面上离左上角 (x, y) 处的颜色 */
-    fun inRoot(density: Density, root: SemanticsNodeInteraction, x: Dp, y: Dp): Color {
-        val bitmap = root.captureToImage()
+    fun inRoot(density: Density, rule: ComposeTestRule, x: Dp, y: Dp): Color {
+        val bitmap = rule.drawPage()
         val px = with(density) { x.roundToPx() }.coerceIn(0, bitmap.width - 1)
         val py = with(density) { y.roundToPx() }.coerceIn(0, bitmap.height - 1)
         return bitmap.toPixelMap()[px, py]
@@ -39,20 +74,10 @@ object Px {
 }
 
 /** 节点中心偏移 (dx, dy) 处的颜色。写法：`compose.px(节点, dx = 2.dp)` */
-fun ComposeTestRule.px(node: SemanticsNodeInteraction, dx: Dp = 0.dp, dy: Dp = 0.dp): Color {
-    val first = Px.at(density, node, dx, dy)
-    // 什么都没画的地方是测试窗口的底色。整套测试一起跑时偶尔会读到一片空白（2026-12-20 在 8 次里见过 1 次，
-    // 单跑那一个类从不出现）：等界面闲下来再读一次。真该是空白的地方再读还是空白，不影响断言
-    if (!Px.same(BLANK, first)) return first
-    waitForIdle()
-    return Px.at(density, node, dx, dy)
-}
-
-/** 测试窗口的底色（约 250/255）：页面没画到的地方就是它 */
-val BLANK: Color = Color(0.98f, 0.98f, 0.98f, 1f)
+fun ComposeTestRule.px(node: SemanticsNodeInteraction, dx: Dp = 0.dp, dy: Dp = 0.dp): Color = Px.at(density, node, dx, dy)
 
 /** 页面上离左上角 (x, y) 处的颜色。写法：`compose.pxAt(x, y)` */
-fun ComposeTestRule.pxAt(x: Dp, y: Dp): Color = Px.inRoot(density, onRoot(), x, y)
+fun ComposeTestRule.pxAt(x: Dp, y: Dp): Color = Px.inRoot(density, this, x, y)
 
 /** 这行字的排版结果 */
 fun textLayoutOf(node: SemanticsNodeInteraction): TextLayoutResult {
