@@ -96,8 +96,10 @@ fun ListRow(
             if (subtitle != null || subtitleTag != null) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (subtitle != null) {
+                        // 带宽度的后排：先量小标签，排期拿剩下的宽度让位。不然排期一长或字体放大，小标签就被挤没了
                         Text(
                             subtitle,
+                            modifier = Modifier.weight(1f, fill = false),
                             style = MaterialTheme.typography.bodyMedium.copy(fontWeight = if (done) FontWeight.W400 else FontWeight.W500),
                             color = if (subtitleAccent) scheme.primary else scheme.onSurfaceVariant,
                             maxLines = 1,

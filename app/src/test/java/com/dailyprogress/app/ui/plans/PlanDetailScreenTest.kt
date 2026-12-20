@@ -37,6 +37,8 @@ import com.dailyprogress.app.testutil.Fixtures.d
 import com.dailyprogress.app.testutil.Fixtures.history
 import com.dailyprogress.app.testutil.Fixtures.logs
 import com.dailyprogress.app.ui.Px
+import com.dailyprogress.app.ui.assertTextWhole
+import com.dailyprogress.app.ui.fitsOnOneLine
 import com.dailyprogress.app.ui.assertColour
 import com.dailyprogress.app.ui.midX
 import com.dailyprogress.app.ui.midY
@@ -175,12 +177,26 @@ class PlanDetailScreenTest {
         }
     }
 
-    /** 文字有没有被截断或折行 */
-    private fun fitsOnOneLine(node: SemanticsNodeInteraction): Boolean {
-        val results = mutableListOf<TextLayoutResult>()
-        node.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(results) }
-        val layout = results.single()
-        return layout.lineCount == 1 && !layout.isLineEllipsized(0) && layout.getLineRight(0) <= layout.size.width + 1f
+    @Test
+    @Config(qualifiers = "w393dp-h873dp-xxhdpi")
+    fun `a duration total keeps its whole text in the small tile`() {
+        // 时长计划每天 30 分钟，记了 3 天：累计是“1 小时 30 分钟”，在小卡片里一行放不下
+        val h = history(
+            d("2026-12-01") to config(valueType = ValueType.DURATION, unit = "分钟", targetValue = 30.0, status = PlanStatus.ACTIVE),
+            title = "阅读", logs = logs(1, d("2026-12-15") to 30.0),
+        )
+        val s = state().copy(data = data(PlanStatus.ACTIVE).copy(
+            plan = h.plan, history = h, scheduleSummary = "每天 · 30 分钟", targetSummary = "时长 · 每次 30 分钟", totalDone = 3, totalValue = 90.0,
+        ))
+        compose.setContent { DailyProgressTheme { PlanDetailContent(s, PlanDetailActions()) } }
+        compose.onNodeWithTag("detail-total-value").performScrollTo()
+        val value = compose.onNodeWithText("1 小时 30 分钟", useUnmergedTree = true)
+        assertTextWhole(value)
+        assertTrue("两行放不下这个累计", textLayoutOf(value).lineCount <= 2)
+        // 一张卡片里的字折成两行时，旁边那张跟着一样高
+        val done = compose.onNodeWithTag("detail-total-done").getBoundsInRoot()
+        val total = compose.onNodeWithTag("detail-total-value").getBoundsInRoot()
+        assertEquals("两张小卡片不一样高: $done / $total", (done.bottom - done.top).value, (total.bottom - total.top).value, 0.5f)
     }
 
 
@@ -216,8 +232,8 @@ class PlanDetailScreenTest {
         actionButtons.zip(bounds).forEach { (pair, b) ->
             val (tag, label) = pair
             assertTrue("$tag 太窄: $b", (b.right - b.left) >= 68.dp)
-            val layout = textLayoutOf(compose.onNodeWithText(label, useUnmergedTree = true))
-            assertTrue("$tag 的字被截断", layout.lineCount == 1 && !layout.isLineEllipsized(0))
+            assertEquals("$tag 的字折行了", 1, textLayoutOf(compose.onNodeWithText(label, useUnmergedTree = true)).lineCount)
+            assertTextWhole(compose.onNodeWithText(label, useUnmergedTree = true))
         }
         bounds.zipWithNext().forEach { (a, b) -> if (a.top == b.top) assertTrue("按钮叠在一起: $a / $b", a.right + 8.dp <= b.left) }
     }

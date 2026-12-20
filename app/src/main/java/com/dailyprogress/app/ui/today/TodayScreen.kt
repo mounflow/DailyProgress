@@ -333,6 +333,7 @@ private fun WeeklyGoalRow(goal: WeeklyItem, isFuture: Boolean, onClick: (WeeklyI
         subtitle = goal.todayText,
         subtitleAccent = true,
         enabled = !isFuture,
+        onClick = { onClick(goal) },
         onCircleClick = { onClick(goal) },
         circleTag = "check-weekly-${goal.planId}",
         trailing = { StackedValue(if (achieved) "本周 · 已达成" else "本周", "${goal.doneThisWeek}/${goal.quota}", accent = achieved) },

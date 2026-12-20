@@ -106,8 +106,11 @@ class AppShellTest {
         compose.onNodeWithTag("page-today").assertIsDisplayed()
 
         compose.onNodeWithTag("tab-plans").performClick()
+        // 列表和详情都是从数据库流出来的：切过去以后先等这一行、这张卡片出现再点（整套测试一起跑时曾偶发找不到行）
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("plan-row-$id").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("plan-row-$id").performClick()
         compose.onNodeWithTag("page-plan-detail").assertIsDisplayed()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("stage-card").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("stage-card").performClick()
         compose.onNodeWithTag("page-stage-goal").assertIsDisplayed()
     }

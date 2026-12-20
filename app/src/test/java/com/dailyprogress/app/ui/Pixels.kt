@@ -96,6 +96,35 @@ fun assertColour(expected: Color, actual: Color, what: String) {
     assertTrue("$what 的颜色是 $actual，应该是 $expected", Px.same(expected, actual))
 }
 
+/** 这段字为什么没有完整显示；完整时返回 null */
+private fun unwholeReason(layout: TextLayoutResult): String? {
+    if (layout.multiParagraph.didExceedMaxLines) return "超过了 ${layout.layoutInput.maxLines} 行，后面的字没有显示"
+    for (i in 0 until layout.lineCount) {
+        if (layout.isLineEllipsized(i)) return "第 $i 行被省略了"
+        if (layout.getLineRight(i) > layout.size.width + 1f) return "第 $i 行超出了宽度（${layout.getLineRight(i)} > ${layout.size.width}）"
+    }
+    return null
+}
+
+/**
+ * 这段字是不是一个不缺地显示出来了：没有被行数上限丢掉后面的行、没有省略、每一行都没有超出自己的宽度。
+ * overflow = Clip 的字被裁掉后 lineCount 仍是 1、也不算省略，只有行宽看得出来，所以三者都要查。
+ */
+fun textIsWhole(node: SemanticsNodeInteraction): Boolean = unwholeReason(textLayoutOf(node)) == null
+
+/** 断言这段字完整显示 */
+fun assertTextWhole(node: SemanticsNodeInteraction) {
+    val layout = textLayoutOf(node)
+    val reason = unwholeReason(layout)
+    assertTrue("'${layout.layoutInput.text.text}' 没有完整显示：$reason", reason == null)
+}
+
+/** 这段字完整显示，并且只占一行 */
+fun fitsOnOneLine(node: SemanticsNodeInteraction): Boolean {
+    val layout = textLayoutOf(node)
+    return layout.lineCount == 1 && unwholeReason(layout) == null
+}
+
 /** 一块区域的中点（DpRect 没有 center） */
 val DpRect.midX: Dp get() = (left + right) / 2
 val DpRect.midY: Dp get() = (top + bottom) / 2

@@ -18,6 +18,7 @@ import com.dailyprogress.app.ui.midY
 import com.dailyprogress.app.ui.px
 import com.dailyprogress.app.ui.textColorOf
 import com.dailyprogress.app.ui.textLayoutOf
+import com.dailyprogress.app.ui.assertTextWhole
 import com.dailyprogress.app.ui.theme.DailyProgressTheme
 import com.dailyprogress.app.ui.theme.Dimens
 import com.dailyprogress.app.ui.theme.LightAppColors
@@ -111,8 +112,8 @@ class ValueSheetTest {
             compose.onNodeWithTag("value-quick-$m").assertIsDisplayed()
             val b = compose.onNodeWithTag("value-quick-$m").getBoundsInRoot()
             assertTrue("$m 分钟按钮太窄: ${b.right - b.left}", (b.right - b.left) >= 64.dp)
-            val layout = textLayoutOf(compose.onNodeWithText("$m 分钟", useUnmergedTree = true))
-            assertTrue("$m 分钟的字被截断", layout.lineCount == 1 && !layout.isLineEllipsized(0))
+            assertEquals("$m 分钟的字折行了", 1, textLayoutOf(compose.onNodeWithText("$m 分钟", useUnmergedTree = true)).lineCount)
+            assertTextWhole(compose.onNodeWithText("$m 分钟", useUnmergedTree = true))
             tops += b.top
         }
         assertEquals("窄屏上四个快捷按钮应当排成两行", 2, tops.size)

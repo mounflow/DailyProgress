@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -164,12 +166,13 @@ fun PlanDetailContent(state: PlanDetailUiState, actions: PlanDetailActions) {
                     )
                 }
 
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Dimens.cardGap)) {
-                    StatTile("累计完成", "${data.totalDone} 次", Modifier.weight(1f).testTag("detail-total-done"))
+                // 两张小卡片一样高：累计折成两行时，“累计完成”那张跟着变高
+                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(Dimens.cardGap)) {
+                    StatTile("累计完成", "${data.totalDone} 次", Modifier.weight(1f).fillMaxHeight().testTag("detail-total-done"))
                     data.totalValue?.let { value ->
                         // displayUnit 对时长给出“分钟”，Formatting.value 会把它写成“1 小时 30 分钟”
                         val unit = data.plan.config.valueType.displayUnit(data.plan.config.unit)
-                        StatTile("累计", Formatting.value(value, unit), Modifier.weight(1f).testTag("detail-total-value"))
+                        StatTile("累计", Formatting.value(value, unit), Modifier.weight(1f).fillMaxHeight().testTag("detail-total-value"))
                     }
                 }
 

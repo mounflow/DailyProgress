@@ -18,6 +18,10 @@ import com.dailyprogress.app.ui.assertColour
 import com.dailyprogress.app.ui.midY
 import com.dailyprogress.app.ui.px
 import com.dailyprogress.app.ui.textColorOf
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
+import com.dailyprogress.app.ui.assertTextWhole
 import com.dailyprogress.app.ui.textLayoutOf
 import com.dailyprogress.app.ui.theme.DailyProgressTheme
 import com.dailyprogress.app.ui.theme.LightAppColors
@@ -119,6 +123,24 @@ class PlanListScreenTest {
         assertColour(LightAppColors.onTint, textColorOf(compose.onNodeWithText("阶段 45%", useUnmergedTree = true)), "小标签的字")
         assertColour(LightColors.onSurfaceVariant, textColorOf(compose.onNodeWithText("每天 · 50 个", useUnmergedTree = true)), "排期")
         assertTrue("本周进度没有靠右: $row / $week", (row.right - week.right).value in 11.5f..12.5f)
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h891dp-xxhdpi")
+    fun `with large text and a long schedule the stage tag stays whole`() {
+        val density = compose.density.density
+        val s = state(active = listOf(row(7, "背单词", summary = "每周一三五 · 30 分钟", stage = "阶段 45%")))
+        compose.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(density, fontScale = 1.3f)) {
+                DailyProgressTheme { PlanListContent(s, PlanListActions()) }
+            }
+        }
+        compose.onNodeWithText("阶段 45%", useUnmergedTree = true).assertIsDisplayed()
+        assertTextWhole(compose.onNodeWithText("阶段 45%", useUnmergedTree = true))
+        // 排期让位：在标签左边结束
+        val schedule = compose.onNodeWithText("每周一三五 · 30 分钟", useUnmergedTree = true).getBoundsInRoot()
+        val tag = compose.onNodeWithText("阶段 45%", useUnmergedTree = true).getBoundsInRoot()
+        assertTrue("排期压到了小标签上: $schedule / $tag", tag.left >= schedule.right - 1.dp)
     }
 
     @Test fun `the new button is a green pill that calls back`() {

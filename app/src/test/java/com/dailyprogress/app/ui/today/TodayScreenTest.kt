@@ -37,6 +37,7 @@ import com.dailyprogress.app.ui.assertColour
 import com.dailyprogress.app.ui.px
 import com.dailyprogress.app.ui.textColorOf
 import com.dailyprogress.app.ui.textLayoutOf
+import com.dailyprogress.app.ui.fitsOnOneLine
 import com.dailyprogress.app.ui.theme.DailyProgressTheme
 import com.dailyprogress.app.ui.theme.LightAppColors
 import com.dailyprogress.app.ui.theme.LightColors
@@ -81,12 +82,16 @@ class TodayScreenTest {
     @Test fun `clicking an item and a weekly goal calls back`() {
         var clicked: TodayItem? = null
         var weekly: WeeklyItem? = null
+        var weeklyClicks = 0
         val s = state(listOf(item("早起", ItemState.MISSED)), listOf(WeeklyItem(3, "健身", "本周 0/3", null, null)))
-        compose.setContent { DailyProgressTheme { TodayContent(s, TodayActions(onItemClick = { clicked = it }, onWeeklyClick = { weekly = it })) } }
+        compose.setContent { DailyProgressTheme { TodayContent(s, TodayActions(onItemClick = { clicked = it }, onWeeklyClick = { weekly = it; weeklyClicks++ })) } }
         compose.onNodeWithTag("check-plan-1").performClick()
         assertEquals("早起", clicked?.title)
         compose.onNodeWithTag("check-weekly-3").performClick()
         assertEquals("健身", weekly?.title)
+        // 和当日清单的行一样：点这一行的名字也算记，能点什么不因为改版而变
+        compose.onNodeWithText("健身").performClick()
+        assertEquals("点圆圈、点名字各算一次", 2, weeklyClicks)
         compose.onNodeWithTag("undo-bar").assertDoesNotExist()
     }
 
@@ -166,14 +171,6 @@ class TodayScreenTest {
             tops += b.top
         }
         assertEquals("四个快捷按钮应当在同一行", 1, tops.size)
-    }
-
-    /** 文字有没有被截断或折行 */
-    private fun fitsOnOneLine(node: SemanticsNodeInteraction): Boolean {
-        val results = mutableListOf<TextLayoutResult>()
-        node.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(results) }
-        val layout = results.single()
-        return layout.lineCount == 1 && !layout.isLineEllipsized(0) && layout.getLineRight(0) <= layout.size.width + 1f
     }
 
     @Test fun `the arrows sit beside the date and each has a 48dp touch area`() {
@@ -307,11 +304,14 @@ class TodayScreenTest {
     }
 
     @Test fun `the undo bar takes its own row under the list and covers nothing`() {
-        val items = (1..4).map { item("事项 $it", ItemState.MISSED, refId = it.toLong()) }
+        // 清单长到要滚动：滚到最后一行，它必须完整地停在撤销条上面（撤销条要是叠在清单上的浮层，这里就会红）
+        val items = (1..30).map { item("事项 $it", ItemState.MISSED, refId = it.toLong()) }
         val s = state(items).copy(undoTask = com.dailyprogress.app.domain.model.Task(5, "取快递", day, null, day.atStartOfDay(java.time.ZoneOffset.UTC).toInstant(), 0))
         compose.setContent { DailyProgressTheme { TodayContent(s, TodayActions()) } }
+        compose.onNodeWithText("事项 30").performScrollTo().assertIsDisplayed()
+        val last = compose.onNodeWithText("事项 30").getBoundsInRoot()
         val bar = compose.onNodeWithTag("undo-bar").getBoundsInRoot()
-        assertTrue("撤销条盖住了最后一行: $bar", bar.top >= compose.onNodeWithText("事项 4").getBoundsInRoot().bottom)
+        assertTrue("撤销条盖住了最后一行: $bar / $last", bar.top >= last.bottom)
         assertColour(LightColors.inverseSurface, compose.px(compose.onNodeWithTag("undo-bar"), dx = 8.dp), "撤销条")
     }
 
