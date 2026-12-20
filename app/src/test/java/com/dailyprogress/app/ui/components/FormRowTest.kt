@@ -13,7 +13,7 @@ import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.onNodeWithText
@@ -97,7 +97,7 @@ class FormRowTest {
         }
         val input = compose.onNode(hasSetTextAction(), useUnmergedTree = true)
         input.assertTextEquals("背")
-        input.performTextInput("单词")
+        input.performTextReplacement("背单词")
         compose.waitForIdle()
         assertEquals("背单词", value)
         compose.runOnIdle { value = "跑步" }
