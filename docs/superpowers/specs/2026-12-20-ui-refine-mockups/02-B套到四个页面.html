@@ -1,0 +1,262 @@
+<style>
+  .row4{display:flex;flex-wrap:wrap;gap:24px;justify-content:center;align-items:flex-start;}
+  .row4 .card{width:362px;flex:0 0 362px;overflow:hidden;}
+  .row4 .card-body{padding:12px 16px 14px;}
+  .row4 .card-body h3{font-size:1rem;margin-bottom:5px;}
+  .row4 .card-body p{font-size:.82rem;line-height:1.5;margin:0;}
+  .row4 .card-body .cost{margin-top:5px;}
+  .ph{position:relative;width:100%;height:744px;display:flex;flex-direction:column;overflow:hidden;line-height:1.3;user-select:none;text-align:left;
+      font-family:"MiSans","HarmonyOS Sans SC","Noto Sans SC","Noto Sans CJK SC","Source Han Sans SC","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+      -webkit-font-smoothing:antialiased;}
+  .ph.tall{height:auto;min-height:744px;}
+  .ph *{box-sizing:border-box;}
+  .ph i,.ph em{font-style:normal;}
+  .ic{width:22px;height:22px;display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none;}
+  .ic.fill{fill:currentColor;stroke:none;}
+  .num{font-variant-numeric:tabular-nums;}
+  .sb{display:flex;justify-content:space-between;align-items:center;padding:0 20px;height:26px;font-size:11px;font-weight:600;flex:none;}
+  .sb i{display:block;width:21px;height:11px;border:1.2px solid currentColor;border-radius:3px;opacity:.85;position:relative;}
+  .sb i::after{content:"";position:absolute;left:1.5px;top:1.5px;bottom:1.5px;width:12px;background:currentColor;border-radius:1px;}
+  .sb i::before{content:"";position:absolute;right:-3.5px;top:3px;width:2px;height:5px;background:currentColor;border-radius:0 1px 1px 0;opacity:.6;}
+
+  /* ---- B ---- */
+  .b{background:#eff3f0;color:#18201c;}
+  .b .tb{display:flex;align-items:center;gap:10px;padding:6px 14px 8px;height:62px;flex:none;}
+  .b .tt{flex:1;line-height:1.2;min-width:0;}
+  .b .tt b{display:block;font-size:20px;font-weight:700;letter-spacing:.01em;}
+  .b .tt span{display:flex;align-items:center;gap:3px;font-size:11.5px;color:#6a746e;font-weight:500;}
+  .b .tt .ic{width:13px;height:13px;stroke-width:2.4;}
+  .b .rb{width:35px;height:35px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 3px rgba(20,40,30,.10);flex:none;color:#18201c;}
+  .b .rb .ic{width:19px;height:19px;}
+  .b .bd{flex:1;padding:4px 14px 0;display:flex;flex-direction:column;gap:10px;overflow:hidden;}
+  .ph.tall .bd{padding-bottom:14px;}
+  .b .box{background:#fff;border-radius:20px;padding:13px;box-shadow:0 1px 3px rgba(20,40,30,.06);flex:none;}
+  .b .ch{display:flex;align-items:center;gap:10px;}
+  .b .tile{width:38px;height:38px;border-radius:12px;background:#dff2ea;color:#2e6b5a;display:flex;align-items:center;justify-content:center;flex:none;}
+  .b .tile .ic{width:21px;height:21px;}
+  .b .ct{flex:1;line-height:1.2;min-width:0;}
+  .b .ct span{display:block;font-size:11px;color:#6a746e;}
+  .b .ct b{font-size:15px;font-weight:700;}
+  .b .badge{background:#dff2ea;color:#22604f;font-size:13px;font-weight:700;padding:4px 11px;border-radius:999px;white-space:nowrap;}
+  .b .chev{width:16px;height:16px;color:#9aa49e;stroke-width:2.6;}
+  .b .big{display:flex;align-items:baseline;gap:5px;margin:10px 0 8px;}
+  .b .big b{font-size:29px;font-weight:700;letter-spacing:-.01em;line-height:1.15;}
+  .b .big span{font-size:13px;color:#6a746e;}
+  .b .bar{position:relative;height:8px;background:#e8eeea;border-radius:999px;}
+  .b .bar i{position:absolute;left:0;top:0;bottom:0;min-width:8px;width:.5%;background:#2e6b5a;border-radius:999px;}
+  .b .grid,.b .ov{display:grid;grid-template-columns:1fr 1fr;margin-top:12px;border-top:1px solid #eef1ef;padding-top:10px;}
+  .b .grid div:first-child,.b .ov div:first-child{border-right:1px solid #eef1ef;padding-right:12px;}
+  .b .grid div:last-child,.b .ov div:last-child{padding-left:14px;}
+  .b .grid span,.b .ov span{display:block;font-size:11px;color:#6a746e;}
+  .b .grid b{font-size:15.5px;font-weight:700;}
+  .b .ok{color:#2e6b5a;}
+  .b .chips{display:flex;gap:6px;margin-top:11px;flex-wrap:wrap;}
+  .b .chips span{font-size:11px;font-weight:500;color:#4d5751;background:#f2f5f3;padding:4px 9px;border-radius:7px;white-space:nowrap;}
+  .b .bh{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px;gap:8px;}
+  .b .bh b{font-size:15px;font-weight:700;white-space:nowrap;}
+  .b .bh span{font-size:11.5px;color:#6a746e;font-weight:500;white-space:nowrap;}
+  .b .bh.col{flex-direction:column;align-items:flex-start;gap:2px;margin-bottom:4px;}
+  .b .kvs{padding:4px 13px;}
+  .b .kvs div{display:flex;justify-content:space-between;align-items:center;height:40px;border-bottom:1px solid #eef1ef;}
+  .b .kvs div:last-child{border-bottom:0;}
+  .b .kvs span{font-size:12.5px;color:#6a746e;font-weight:500;}
+  .b .kvs b{font-size:14px;font-weight:700;}
+  .b .two{display:grid;grid-template-columns:1fr 1fr;gap:10px;flex:none;}
+  .b .stat span{display:block;font-size:11px;color:#6a746e;}
+  .b .stat b{display:block;font-size:24px;font-weight:700;margin-top:2px;line-height:1.2;}
+  .b .stat small{font-size:12.5px;font-weight:500;color:#6a746e;margin-left:3px;}
+  /* heatmap */
+  .b .hm{display:grid;grid-template-columns:13px 1fr;grid-template-rows:13px auto;column-gap:6px;row-gap:3px;}
+  .b .hm .wl{grid-row:2;display:grid;grid-template-rows:repeat(7,21px);row-gap:3.5px;font-size:9px;color:#a2aaa5;line-height:21px;text-align:center;font-style:normal;}
+  .b .hm .ml{grid-column:2;display:grid;grid-template-columns:repeat(11,1fr);font-size:10px;color:#8a948e;font-weight:500;line-height:13px;}
+  .b .hm .cells{grid-row:2;grid-column:2;display:grid;grid-template-columns:repeat(11,1fr);grid-template-rows:repeat(7,21px);gap:3.5px;}
+  .b .hm .cells i{display:block;border-radius:5px;background:#e8edea;}
+  .b .hm .cells i.on{background:#2e6b5a;}
+  .b .hm .cells i.today{border:2px solid #2e6b5a;box-shadow:inset 0 0 0 2px #fff;}
+  /* chart */
+  .b .chart{display:flex;align-items:stretch;border-bottom:1px solid #e3e9e5;padding-top:18px;}
+  .b .chart div{flex:1;display:flex;align-items:flex-end;justify-content:center;}
+  .b .chart i{display:block;width:14px;height:3px;background:#dde4e0;border-radius:3px 3px 0 0;position:relative;}
+  .b .chart i.on{height:100%;background:#2e6b5a;border-radius:5px 5px 0 0;}
+  .b .chart i.on::after{content:attr(data-v);position:absolute;top:-17px;left:50%;transform:translateX(-50%);font-size:10.5px;font-weight:700;color:#22604f;white-space:nowrap;}
+  .b .axis{display:flex;margin-top:5px;font-size:10px;color:#8a948e;}
+  .b .axis span{flex:1;text-align:center;white-space:nowrap;}
+  /* actions */
+  .b .acts{display:flex;gap:8px;flex:none;padding-top:2px;}
+  .b .btn{flex:1;height:40px;border-radius:999px;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;background:#f0f4f1;color:#18201c;box-shadow:inset 0 0 0 1px #e1e7e3;}
+  .b .btn.solid{background:#2e6b5a;color:#fff;box-shadow:none;}
+  .b .btn.danger{background:#fff;color:#b0413e;box-shadow:inset 0 0 0 1.5px #ecd4d2;}
+  /* tabs */
+  .b .tabs{height:64px;flex:none;background:#fff;border-radius:22px 22px 0 0;display:flex;padding:7px 10px 0;box-shadow:0 -1px 4px rgba(20,40,30,.05);}
+  .b .tabs div{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:10.5px;color:#8a948e;}
+  .b .tabs .pi{height:30px;width:56px;border-radius:999px;display:flex;align-items:center;justify-content:center;}
+  .b .tabs .pi .ic{width:21px;height:21px;}
+  .b .tabs .on{color:#1f5a4a;font-weight:700;}
+  .b .tabs .on .pi{background:#dff2ea;}
+  /* status circles */
+  .b .ck{width:22px;height:22px;border-radius:50%;flex:none;}
+  .b .ck.on{background:#2e6b5a;color:#fff;display:flex;align-items:center;justify-content:center;}
+  .b .ck.on .ic{width:12px;height:12px;stroke-width:3;}
+  .b .ck.half{border:2px solid #d9953f;background:linear-gradient(90deg,#e9a94f 50%,transparent 50%);background-clip:padding-box;}
+  /* stats */
+  .b .seg{display:flex;background:#e1e8e3;border-radius:999px;padding:3px;margin:4px 14px 0;flex:none;}
+  .b .seg span{flex:1;height:32px;border-radius:999px;display:flex;align-items:center;justify-content:center;font-size:13.5px;font-weight:600;color:#5c6761;}
+  .b .seg .on{background:#fff;color:#1f5a4a;font-weight:700;box-shadow:0 1px 3px rgba(20,40,30,.12);}
+  .b .nav{display:flex;align-items:center;justify-content:center;gap:8px;padding:10px 14px 2px;flex:none;}
+  .b .nav .nv{width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#4d5751;}
+  .b .nav .nv .ic{width:16px;height:16px;stroke-width:2.4;}
+  .b .nav b{font-size:13.5px;font-weight:700;min-width:150px;text-align:center;}
+  .b .ov:not(.grid){margin-top:0;border-top:0;padding-top:0;}
+  .b .ov b{display:block;font-size:24px;font-weight:700;line-height:1.2;margin-top:3px;white-space:nowrap;}
+  .b .ov .mix{display:flex;align-items:baseline;gap:4px;margin-top:9px;white-space:nowrap;}
+  .b .ov .mix b{display:inline;font-size:15px;margin:0;}
+  .b .ov .mix em{font-style:normal;color:#a2aaa5;font-weight:500;}
+  .b .tbl{padding:4px 13px;}
+  .b .tr{display:grid;grid-template-columns:1fr 92px 64px;align-items:center;height:40px;border-bottom:1px solid #eef1ef;font-size:14px;}
+  .b .tr:last-child{border-bottom:0;}
+  .b .tr.hd{height:26px;font-size:11px;color:#8a948e;font-weight:500;border-bottom:0;}
+  .b .tr .n{font-weight:700;}
+  .b .tr .m,.b .tr .r{text-align:right;}
+  .b .tr .m{color:#4d5751;font-weight:500;font-size:12.5px;}
+  .b .tr .r{font-weight:600;font-size:12.5px;}
+  .b .tr .none{color:#b4bcb7;font-weight:500;}
+  /* plans list */
+  .b .cap{display:flex;justify-content:space-between;align-items:center;padding:8px 4px 0;}
+  .b .cap span{font-size:12px;color:#6a746e;font-weight:600;}
+  .b .cap em{font-style:normal;font-size:11px;color:#8a948e;font-weight:600;}
+  .b .list{padding:4px 13px;}
+  .b .pl{display:flex;align-items:center;gap:12px;min-height:58px;border-bottom:1px solid #eef1ef;}
+  .b .pl:last-child{border-bottom:0;}
+  .b .pl .tx{flex:1;min-width:0;line-height:1.25;}
+  .b .pl .tx b{display:block;font-size:15px;font-weight:700;}
+  .b .pl .tx span{display:flex;align-items:center;gap:6px;font-size:11.5px;color:#6a746e;font-weight:500;margin-top:2px;}
+  .b .pl .wk{font-size:12px;color:#6a746e;font-weight:500;white-space:nowrap;}
+  .b .mini{background:#dff2ea;color:#22604f;font-size:10px;font-weight:700;padding:2px 7px;border-radius:999px;}
+  .b .fab{position:absolute;right:16px;bottom:78px;height:48px;padding:0 18px 0 14px;border-radius:999px;background:#2e6b5a;color:#fff;display:flex;align-items:center;gap:8px;font-size:14.5px;font-weight:700;box-shadow:0 6px 16px rgba(20,60,45,.30);}
+  .b .fab .ic{width:20px;height:20px;stroke-width:2.6;}
+  /* goal page grid */
+  .b .wkrow,.b .mrow{display:flex;gap:8px;}
+  .b .mrow{margin-top:12px;}
+  .b .cal{flex:1;min-width:0;}
+  .b .cal .ml{font-size:10.5px;color:#6a746e;font-weight:600;height:16px;line-height:16px;margin-bottom:3px;white-space:nowrap;}
+  .b .cal .cs{display:grid;grid-template-columns:repeat(7,1fr);}
+  .b .cal .cs i{display:block;aspect-ratio:1;padding:1px;font-style:normal;}
+  .b .cal .cs i::before{content:"";display:block;width:100%;height:100%;border-radius:2.5px;background:#e3eae5;}
+  .b .cal .cs i.e::before{background:transparent;}
+  .b .cal .cs i.today{padding:2.5px;box-shadow:inset 0 0 0 1.2px #2e6b5a;border-radius:4px;}
+  .b .cal .cs i.today::before{background:#2e6b5a;}
+  .b .wkrow{margin:6px 0 2px;}
+  .b .wkrow .ws{flex:1;display:grid;grid-template-columns:repeat(7,1fr);}
+  .b .wkrow .ws i{font-style:normal;font-size:7.5px;line-height:12px;text-align:center;color:#6a746e;font-weight:700;background:#f0f4f1;border-radius:3px;margin:0 1px;}
+</style>
+
+<svg style="display:none" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="i-l" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+  <symbol id="i-r" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.2"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11.2 12 4l8 7.2V20a1 1 0 0 1-1 1h-4.6v-6.2H9.6V21H5a1 1 0 0 1-1-1z"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6.5h11M9 12h11M9 17.5h11M4.5 6.5h.01M4.5 12h.01M4.5 17.5h.01"/></symbol>
+  <symbol id="i-pen" viewBox="0 0 24 24"><path d="M4.5 19.5l3.8-.9L19 7.9a1.9 1.9 0 0 0 0-2.7l-.2-.2a1.9 1.9 0 0 0-2.7 0L5.4 15.7z"/></symbol>
+  <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M8 3v4M16 3v4M3.5 10h17"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.49.49 0 0 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.49.49 0 0 0-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></symbol>
+</svg>
+
+<h2>B 套到其它四页上</h2>
+<p class="subtitle">同一个做法：浅色底、白卡片、小标签配数字，没做完的用暖色。先看整体顺不顺眼；哪一块不对，点那张卡片，在这里说。</p>
+
+<div class="cards row4">
+<div class="card" data-choice="detail" onclick="toggleSelect(this)">
+<div class="ph b tall">
+<div class="sb"><span>3:45</span><i></i></div>
+<div class="tb"><span class="rb"><svg class="ic"><use href="#i-back"/></svg></span><div class="tt"><b>Pushup</b></div></div>
+<div class="bd">
+<div class="box">
+  <div class="ch"><span class="tile"><svg class="ic"><use href="#i-target"/></svg></span><div class="ct"><span>阶段目标</span><b>Pushup</b></div><span class="badge num">0.5%</span><svg class="ic chev"><use href="#i-r"/></svg></div>
+  <div class="big"><b class="num">47</b><span>/ 10000 pcs</span></div>
+  <div class="bar"><i></i></div>
+  <div class="grid"><div><span>目前每天</span><b>47 pcs</b></div><div><span>之后每天</span><b class="ok">28 pcs</b></div></div>
+  <div class="chips"><span>按时间应到 0%</span><span>还剩 364 天</span></div>
+</div>
+<div class="box kvs">
+  <div><span>排期</span><b>每天</b></div>
+  <div><span>每次目标</span><b>30 pcs</b></div>
+  <div><span>本周</span><b>已记 1/1</b></div>
+</div>
+<div class="box">
+  <div class="bh"><b>最近三个月的记录</b></div>
+  <div class="hm"><div class="wl"><i>一</i><i>二</i><i>三</i><i>四</i><i>五</i><i>六</i><i>日</i></div><div class="ml"><span style="grid-column:4">11月</span><span style="grid-column:9">12月</span><span style="grid-column:1">10月</span></div><div class="cells"><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class="on today"></i></div></div>
+</div>
+<div class="box">
+  <div class="bh"><b>最近 12 周</b></div>
+  <div class="chart" style="height:96px"><div><i class="" data-v=""></i></div><div><i class="" data-v=""></i></div><div><i class="" data-v=""></i></div><div><i class="" data-v=""></i></div><div><i class="" data-v=""></i></div><div><i class="" data-v=""></i></div><div><i class="" data-v=""></i></div><div><i class="" data-v=""></i></div><div><i class="" data-v=""></i></div><div><i class="" data-v=""></i></div><div><i class="" data-v=""></i></div><div><i class="on" data-v="100%"></i></div></div><div class="axis"><span>9/28</span><span></span><span>10/12</span><span></span><span>10/26</span><span></span><span>11/9</span><span></span><span>11/23</span><span></span><span></span><span>12/14</span></div>
+</div>
+<div class="two">
+  <div class="box stat"><span>累计完成</span><b class="num">1<small>次</small></b></div>
+  <div class="box stat"><span>累计</span><b class="num">47<small>pcs</small></b></div>
+</div>
+<div class="acts"><span class="btn solid">编辑</span><span class="btn">暂停</span><span class="btn">结束</span><span class="btn danger">删除</span></div>
+</div>
+</div>
+<div class="card-body"><h3>计划详情（整页长图）</h3><p>三行说明并进一张小卡片；热力图和柱状图各占一张卡片，空白的周留一道浅色的底，时间轴看得出来；累计做成两个小方块。</p></div>
+</div>
+<div class="card" data-choice="goal" onclick="toggleSelect(this)">
+<div class="ph b">
+<div class="sb"><span>3:45</span><i></i></div>
+<div class="tb"><span class="rb"><svg class="ic"><use href="#i-back"/></svg></span><div class="tt"><b>Pushup</b></div></div>
+<div class="bd">
+<div class="box">
+  <div class="ch"><span class="tile"><svg class="ic"><use href="#i-target"/></svg></span><div class="ct"><span>阶段目标</span><b>Pushup</b></div><span class="badge num">0.5%</span></div>
+  <div class="big"><b class="num">47</b><span>/ 10000 pcs</span></div>
+  <div class="bar"><i></i></div>
+  <div class="grid"><div><span>目前每天</span><b>47 pcs</b></div><div><span>之后每天</span><b class="ok">28 pcs</b></div></div>
+  <div class="chips"><span>按时间应到 0%</span><span>还剩 364 天</span></div>
+</div>
+<div class="box">
+  <div class="bh col"><b>整个目标期的记录</b><span>2026年12月20日 – 2027年12月19日 · 共 365 天</span></div>
+  <div class="wkrow"><div class="ws"><i>一</i><i>二</i><i>三</i><i>四</i><i>五</i><i>六</i><i>日</i></div><div></div><div></div><div></div></div><div class="mrow"><div class="cal"><div class="ml">2026年12月</div><div class="cs"><i class="e"></i><i class="e"></i><i class="e"></i><i class="e"></i><i class="e"></i><i class="e"></i><i class="today"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class="e"></i><i class="e"></i><i class="e"></i></div></div><div class="cal"><div class="ml">2027年1月</div><div class="cs"><i class="e"></i><i class="e"></i><i class="e"></i><i class="e"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i></div></div><div class="cal"><div class="ml">2月</div><div class="cs"><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i></div></div><div class="cal"><div class="ml">3月</div><div class="cs"><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class="e"></i><i class="e"></i><i class="e"></i><i class="e"></i></div></div></div><div class="mrow"><div class="cal"><div class="ml">4月</div><div class="cs"><i class="e"></i><i class="e"></i><i class="e"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class="e"></i><i class="e"></i></div></div><div class="cal"><div class="ml">5月</div><div class="cs"><i class="e"></i><i class="e"></i><i class="e"></i><i class="e"></i><i class="e"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class="e"></i><i class="e"></i><i class="e"></i><i class="e"></i><i class="e"></i><i class="e"></i></div></div><div class="cal"><div class="ml">6月</div><div class="cs"><i class="e"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class="e"></i><i class="e"></i><i class="e"></i><i class="e"></i></div></div><div class="cal"><div class="ml">7月</div><div class="cs"><i class="e"></i><i class="e"></i><i class="e"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class="e"></i></div></div></div><div class="mrow"><div class="cal"><div class="ml">8月</div><div class="cs"><i class="e"></i><i class="e"></i><i class="e"></i><i class="e"></i><i class="e"></i><i class="e"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class="e"></i><i class="e"></i><i class="e"></i><i class="e"></i><i class="e"></i></div></div><div class="cal"><div class="ml">9月</div><div class="cs"><i class="e"></i><i class="e"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class="e"></i><i class="e"></i><i class="e"></i></div></div><div class="cal"><div class="ml">10月</div><div class="cs"><i class="e"></i><i class="e"></i><i class="e"></i><i class="e"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i></div></div><div class="cal"><div class="ml">11月</div><div class="cs"><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class="e"></i><i class="e"></i><i class="e"></i><i class="e"></i><i class="e"></i></div></div></div><div class="mrow"><div class="cal"><div class="ml">12月</div><div class="cs"><i class="e"></i><i class="e"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i></div></div><div class="cal"></div><div class="cal"></div><div class="cal"></div></div>
+</div>
+</div>
+</div>
+<div class="card-body"><h3>阶段目标页</h3><p>月历放进一张卡片，星期标签改成七个小格子，不再连成一串。</p></div>
+</div>
+<div class="card" data-choice="stats" onclick="toggleSelect(this)">
+<div class="ph b">
+<div class="sb"><span>3:45</span><i></i></div>
+<div class="tb"><div class="tt"><b>统计</b></div><span class="rb"><svg class="ic fill"><use href="#i-gear"/></svg></span></div>
+<div class="seg"><span>日</span><span class="on">周</span><span>月</span></div>
+<div class="nav"><span class="nv"><svg class="ic"><use href="#i-l"/></svg></span><b>12月14日 – 12月20日</b><span class="nv"><svg class="ic"><use href="#i-r"/></svg></span></div>
+<div class="bd">
+<div class="box">
+  <div class="ov"><div><span>完成率</span><b class="num">1/5 · 20%</b></div><div><span>本期累计</span><div class="mix"><b>20 wd</b><em>·</em><b>15 分钟</b></div></div></div>
+</div>
+<div class="box tbl">
+<div class="tr hd"><span></span><span class="m">完成情况</span><span class="r">本期累计</span></div><div class="tr"><span class="n">Vocab</span><span class="m num">0/1 · 0%</span><span class="r num">20 wd</span></div><div class="tr"><span class="n">Run</span><span class="m num">0/1 · 0%</span><span class="r num none">—</span></div><div class="tr"><span class="n">Read</span><span class="m num">0/1 · 0%</span><span class="r num">15 分钟</span></div><div class="tr"><span class="n">临时任务</span><span class="m num">1/2</span><span class="r num none">—</span></div>
+</div>
+<div class="box">
+  <div class="bh"><b>最近 8 周</b></div>
+  <div class="chart" style="height:84px"><div><i class="" data-v=""></i></div><div><i class="" data-v=""></i></div><div><i class="" data-v=""></i></div><div><i class="" data-v=""></i></div><div><i class="" data-v=""></i></div><div><i class="" data-v=""></i></div><div><i class="" data-v=""></i></div><div><i class="on" data-v="20%"></i></div></div><div class="axis"><span>10/26</span><span>11/2</span><span>11/9</span><span>11/16</span><span>11/23</span><span>11/30</span><span>12/7</span><span>12/14</span></div>
+</div>
+</div>
+<div class="tabs"><div class=""><span class="pi"><svg class="ic"><use href="#i-home"/></svg></span><span>今日</span></div><div class=""><span class="pi"><svg class="ic"><use href="#i-list"/></svg></span><span>计划</span></div><div class=""><span class="pi"><svg class="ic"><use href="#i-pen"/></svg></span><span>工作区</span></div><div class="on"><span class="pi"><svg class="ic"><use href="#i-cal"/></svg></span><span>统计</span></div></div>
+</div>
+<div class="card-body"><h3>统计 · 周</h3><p>日周月改成胶囊切换；原来只占半边的概览补满一整行；表格加细线，数字对齐。</p></div>
+</div>
+<div class="card" data-choice="plans" onclick="toggleSelect(this)">
+<div class="ph b">
+<div class="sb"><span>3:45</span><i></i></div>
+<div class="tb"><div class="tt"><b>计划</b></div><span class="rb"><svg class="ic fill"><use href="#i-gear"/></svg></span></div>
+<div class="bd">
+<div class="cap"><span>进行中</span><em>6 个</em></div>
+<div class="box list">
+<div class="pl"><span class="ck half"></span><div class="tx"><b>Vocab</b><span>每天 · 50 wd</span></div><span class="wk num">本周 3/7</span><svg class="ic chev"><use href="#i-r"/></svg></div><div class="pl"><span class="ck on"><svg class="ic"><use href="#i-check"/></svg></span><div class="tx"><b>Run</b><span>每天</span></div><span class="wk num">本周 5/7</span><svg class="ic chev"><use href="#i-r"/></svg></div><div class="pl"><span class="ck on"><svg class="ic"><use href="#i-check"/></svg></span><div class="tx"><b>Read</b><span>每天 · 30 分钟</span></div><span class="wk num">本周 6/7</span><svg class="ic chev"><use href="#i-r"/></svg></div><div class="pl"><span class="ck on"><svg class="ic"><use href="#i-check"/></svg></span><div class="tx"><b>Pushup</b><span>每天 · 30 pcs<span class="mini">阶段目标 0.5%</span></span></div><span class="wk num">本周 6/7</span><svg class="ic chev"><use href="#i-r"/></svg></div><div class="pl"><span class="ck on"><svg class="ic"><use href="#i-check"/></svg></span><div class="tx"><b>做饭</b><span>每天 · 1 次数</span></div><span class="wk num">本周 2/2</span><svg class="ic chev"><use href="#i-r"/></svg></div><div class="pl"><span class="ck on"><svg class="ic"><use href="#i-check"/></svg></span><div class="tx"><b>Pickup</b><span>每天</span></div><span class="wk num">本周 1/2</span><svg class="ic chev"><use href="#i-r"/></svg></div>
+</div>
+</div>
+<div class="fab"><svg class="ic"><use href="#i-plus"/></svg>新建</div>
+<div class="tabs"><div class=""><span class="pi"><svg class="ic"><use href="#i-home"/></svg></span><span>今日</span></div><div class="on"><span class="pi"><svg class="ic"><use href="#i-list"/></svg></span><span>计划</span></div><div class=""><span class="pi"><svg class="ic"><use href="#i-pen"/></svg></span><span>工作区</span></div><div class=""><span class="pi"><svg class="ic"><use href="#i-cal"/></svg></span><span>统计</span></div></div>
+</div>
+<div class="card-body"><h3>计划列表</h3><p>六个计划合成一张卡片，每行左边是今天的状态，右边是本周进度。数字是示意的。</p></div>
+</div>
+</div>
