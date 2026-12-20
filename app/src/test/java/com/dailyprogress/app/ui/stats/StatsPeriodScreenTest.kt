@@ -4,6 +4,15 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import com.dailyprogress.app.ui.assertColour
+import com.dailyprogress.app.ui.midX
+import com.dailyprogress.app.ui.px
+import com.dailyprogress.app.ui.textLayoutOf
+import com.dailyprogress.app.ui.textColorOf
+import com.dailyprogress.app.ui.theme.LightAppColors
+import com.dailyprogress.app.ui.theme.LightColors
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -128,5 +137,29 @@ class StatsPeriodScreenTest {
         compose.onNodeWithText("10/19 · 53%").assertIsDisplayed()
         compose.onNodeWithContentDescription("上一个月").assertExists()
         compose.onNodeWithContentDescription("下一个月").assertExists()
+    }
+
+    @Test fun `the arrows are plain round buttons on either side of a bold period title`() {
+        val s = data(period(due = 6, done = 3))
+        compose.setContent { DailyProgressTheme { StatsContent(uiState(StatsTab.WEEK, s), StatsActions()) } }
+        val prev = compose.onNodeWithContentDescription("上一周").getBoundsInRoot()
+        val next = compose.onNodeWithContentDescription("下一周").getBoundsInRoot()
+        val title = compose.onNodeWithText("12月14日–12月20日")
+        assertEquals(38f, (prev.right - prev.left).value, 0.01f)
+        assertEquals(38f, (next.bottom - next.top).value, 0.01f)
+        assertTrue("标题没有夹在两个按钮中间: $prev / $next", prev.right <= title.getBoundsInRoot().left && title.getBoundsInRoot().right <= next.left)
+        val style = textLayoutOf(title).layoutInput.style
+        assertEquals(17.sp, style.fontSize); assertEquals(FontWeight.W700, style.fontWeight)
+    }
+
+    @Test fun `away from the current period a small outlined pill shows the way back`() {
+        val s = data(period(due = 6, done = 3))
+        compose.setContent { DailyProgressTheme { StatsContent(uiState(StatsTab.WEEK, s, anchor = d("2026-12-01")), StatsActions()) } }
+        val pill = compose.onNodeWithTag("stats-back-to-today")
+        assertEquals(44f, pill.getBoundsInRoot().let { (it.bottom - it.top).value }, 0.01f)
+        assertColour(LightAppColors.card, compose.px(pill, dy = 15.dp), "回到本周")
+        assertColour(LightColors.onSurface, textColorOf(compose.onNodeWithText("回到本周", useUnmergedTree = true)), "回到本周的字")
+        val page = compose.onNodeWithTag("page-stats").getBoundsInRoot()
+        assertTrue("没有居中", abs((pill.getBoundsInRoot().midX - page.midX).value) < 1f)
     }
 }
