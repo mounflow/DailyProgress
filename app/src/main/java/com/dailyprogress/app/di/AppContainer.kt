@@ -9,6 +9,7 @@ import com.dailyprogress.app.domain.repository.ProgressRepository
 import com.dailyprogress.app.domain.repository.TaskRepository
 import com.dailyprogress.app.domain.usecase.plan.ObservePlanDetail
 import com.dailyprogress.app.domain.usecase.plan.ObservePlanList
+import com.dailyprogress.app.domain.usecase.plan.ObserveStageGoal
 import com.dailyprogress.app.domain.usecase.plan.PlanUseCases
 import com.dailyprogress.app.domain.usecase.stats.ObserveStats
 import com.dailyprogress.app.domain.usecase.today.ManageTasks
@@ -17,6 +18,7 @@ import com.dailyprogress.app.domain.usecase.today.RecordProgress
 import com.dailyprogress.app.ui.plans.PlanDetailViewModel
 import com.dailyprogress.app.ui.plans.PlanEditorViewModel
 import com.dailyprogress.app.ui.plans.PlanListViewModel
+import com.dailyprogress.app.ui.plans.StageGoalViewModel
 import com.dailyprogress.app.ui.stats.StatsViewModel
 import com.dailyprogress.app.ui.today.TodayViewModel
 import kotlinx.coroutines.CoroutineDispatcher
@@ -38,6 +40,7 @@ class AppContainer(
 
     val observePlanList = ObservePlanList(planRepository, computeDispatcher)
     val observePlanDetail = ObservePlanDetail(planRepository, computeDispatcher)
+    val observeStageGoal = ObserveStageGoal(planRepository, computeDispatcher)
     val planUseCases = PlanUseCases(planRepository)
     val observeStats = ObserveStats(planRepository, taskRepository, computeDispatcher)
 
@@ -46,4 +49,5 @@ class AppContainer(
     fun planEditorViewModel(planId: Long?): PlanEditorViewModel = PlanEditorViewModel(planId, planUseCases, clock)
     fun planDetailViewModel(planId: Long): PlanDetailViewModel = PlanDetailViewModel(planId, observePlanDetail, planUseCases, recordProgress, clock)
     fun statsViewModel(): StatsViewModel = StatsViewModel(observeStats, clock)
+    fun stageGoalViewModel(planId: Long): StageGoalViewModel = StageGoalViewModel(planId, observeStageGoal, clock)
 }

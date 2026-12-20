@@ -127,11 +127,15 @@ object Formatting {
      */
     fun totalHint(total: Double, unit: String, start: LocalDate, end: LocalDate): String {
         val days = (ChronoUnit.DAYS.between(start, end) + 1).coerceAtLeast(1)
-        val label = "${end.year}年${end.monthValue}月${end.dayOfMonth}日"
-        return "到 $label 共 $days 天，平均每天约 ${perDay(total / days, unit, roundUp = true)}"
+        return "到 ${fullDate(end)} 共 $days 天，平均每天约 ${perDay(total / days, unit, roundUp = true)}"
     }
 
+    /** “2026年12月20日–2027年12月19日 · 共 365 天” */
+    fun goalRange(goal: StageGoal): String = "${fullDate(goal.startDate)}–${fullDate(goal.endDate)} · 共 ${goal.totalDays} 天"
+
     private fun stageUnit(goal: StageGoal): String = goal.valueType.displayUnit(goal.unit)
+
+    private fun fullDate(date: LocalDate): String = "${date.year}年${date.monthValue}月${date.dayOfMonth}日"
 
     private fun stageAmount(amount: Double, unit: String): String =
         if (unit.isEmpty()) number(amount) else value(amount, unit)

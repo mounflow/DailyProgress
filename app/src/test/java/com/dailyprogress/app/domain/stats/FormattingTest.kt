@@ -163,4 +163,9 @@ class FormattingTest {
         assertEquals("到 2026年12月20日 共 1 天，平均每天约 50", Formatting.totalHint(50.0, "", d("2026-12-20"), d("2026-12-20")))
         assertEquals("到 2027年12月19日 共 365 天，平均每天约 2.8 个", Formatting.totalHint(1000.0, "个", d("2026-12-20"), d("2027-12-19")))
     }
+
+    @Test fun `the goal range names both dates with the year and counts the days`() {
+        val g = goal().copy(startDate = d("2026-12-20"), endDate = d("2027-12-19"), totalDays = 365)
+        assertEquals("2026年12月20日–2027年12月19日 · 共 365 天", Formatting.goalRange(g))
+    }
 }
