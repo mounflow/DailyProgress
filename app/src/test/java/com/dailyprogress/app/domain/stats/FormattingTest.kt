@@ -106,39 +106,54 @@ class FormattingTest {
 
     private fun goal(
         done: Double = 2350.0, elapsed: Int = 70, status: PlanStatus = PlanStatus.ACTIVE,
-        valueType: ValueType = ValueType.COUNT, unit: String? = "个", target: Double = 10000.0,
-    ) = StageGoal(1, "俯卧撑", valueType, unit, done, target, d("2026-01-01"), d("2026-12-31"), 365, elapsed, 50, status)
+        valueType: ValueType = ValueType.COUNT, unit: String? = "个", target: Double = 10000.0, deadlinePassed: Boolean = false,
+    ) = StageGoal(1, "俯卧撑", valueType, unit, done, target, d("2026-01-01"), d("2026-12-31"), 365, elapsed, 50, status, deadlinePassed = deadlinePassed)
 
     @Test fun `stage goal texts say how the goal stands against the deadline`() {
         assertEquals("2350 / 10000 个", Formatting.stageNumbers(goal()))
         assertEquals("23.5%", Formatting.stagePercent(goal()))
         assertEquals("按时间应到 19% · 还剩 295 天", Formatting.stageTime(goal()))
-        assertEquals("目前每天 34 个，之后每天 26 个就能完成", Formatting.stagePace(goal()))        // 2350/70=33.6；7650/295=25.9
+        assertEquals(listOf("目前每天 34 个", "之后每天 26 个就能完成"), Formatting.stagePace(goal()))   // 2350/70=33.6；7650/295=25.9
         assertEquals("14%", Formatting.stagePercent(goal(done = 1400.0)))
-        assertEquals("目前每天 20 个，之后每天要 30 个", Formatting.stagePace(goal(done = 1400.0))) // 8600/295=29.2
+        assertEquals(listOf("目前每天 20 个", "之后每天要 30 个"), Formatting.stagePace(goal(done = 1400.0))) // 8600/295=29.2
         assertEquals("今天是最后一天", Formatting.stageTime(goal(elapsed = 365)))
-        assertEquals("还差 7650 个", Formatting.stagePace(goal(elapsed = 365)))
+        assertEquals(listOf("还差 7650 个"), Formatting.stagePace(goal(elapsed = 365)))
         assertEquals("100%", Formatting.stagePercent(goal(done = 10000.0)))
         assertEquals("目标已达成，比截止日期早 295 天", Formatting.stageTime(goal(done = 10000.0)))
-        assertEquals("", Formatting.stagePace(goal(done = 10000.0)))
+        assertEquals(emptyList<String>(), Formatting.stagePace(goal(done = 10000.0)))
         assertEquals("目标已达成", Formatting.stageTime(goal(done = 10000.0, elapsed = 365)))
         val ended = goal(done = 9200.0, elapsed = 365, status = PlanStatus.ENDED)
         assertEquals("", Formatting.stageTime(ended))
-        assertEquals("共完成 9200 个，是目标的 92%", Formatting.stagePace(ended))
+        assertEquals(listOf("共完成 9200 个，是目标的 92%"), Formatting.stagePace(ended))
+        // 暂停中的计划过了截止日期：不说“今天是最后一天”，和到期一样交代结果
+        val expired = goal(elapsed = 365, status = PlanStatus.PAUSED, deadlinePassed = true)
+        assertEquals("", Formatting.stageTime(expired))
+        assertEquals(listOf("共完成 2350 个，是目标的 24%"), Formatting.stagePace(expired))
         assertEquals("目标已达成", Formatting.stageTime(goal(done = 10500.0, elapsed = 365, status = PlanStatus.ENDED)))
-        assertEquals("", Formatting.stagePace(goal(done = 10500.0, elapsed = 365, status = PlanStatus.ENDED)))
+        assertEquals(emptyList<String>(), Formatting.stagePace(goal(done = 10500.0, elapsed = 365, status = PlanStatus.ENDED)))
     }
 
     @Test fun `stage goal texts follow the unit and keep small or huge numbers readable`() {
         val minutes = goal(valueType = ValueType.DURATION, unit = null, done = 2720.0, target = 6000.0)
         assertEquals("45 小时 20 分钟 / 100 小时", Formatting.stageNumbers(minutes))
-        assertEquals("目前每天 39 分钟，之后每天 12 分钟就能完成", Formatting.stagePace(minutes))    // 2720/70=38.9；3280/295=11.1
+        assertEquals(listOf("目前每天 39 分钟", "之后每天 12 分钟就能完成"), Formatting.stagePace(minutes))    // 2720/70=38.9；3280/295=11.1
         assertEquals("2350 / 10000 次", Formatting.stageNumbers(goal(unit = null)))   // 数量没填单位时沿用 “次”
-        assertEquals("目前每天 1.4 个，之后每天要 34 个", Formatting.stagePace(goal(done = 100.0)))  // 100/70=1.4；9900/295=33.6
-        assertEquals("目前每天 34 pcs，之后每天 26 pcs 就能完成", Formatting.stagePace(goal(unit = "pcs")))   // 拉丁字母单位和后面的字之间留一个空格
-        assertEquals("目前每天 2000000 个，之后每天 2000000 个就能完成", Formatting.stagePace(goal(done = 140000000.0, target = 730000000.0)))
-        assertEquals("之后每天 34 个就能完成", Formatting.stagePace(goal(done = 0.0)))   // 还没有记录：不写“目前每天 0 个”
-        assertEquals("之后每天 28 个就能完成", Formatting.stagePace(goal(done = 0.0, elapsed = 0)))   // 还没开始：10000/365=27.4
+        assertEquals(listOf("目前每天 1.4 个", "之后每天要 34 个"), Formatting.stagePace(goal(done = 100.0)))  // 100/70=1.4；9900/295=33.6
+        assertEquals(listOf("目前每天 34 pcs", "之后每天 26 pcs 就能完成"), Formatting.stagePace(goal(unit = "pcs")))   // 拉丁字母单位和后面的字之间留一个空格
+        assertEquals(listOf("目前每天 2000000 个", "之后每天 2000000 个就能完成"), Formatting.stagePace(goal(done = 140000000.0, target = 730000000.0)))
+        assertEquals(listOf("之后每天 34 个就能完成"), Formatting.stagePace(goal(done = 0.0)))   // 还没有记录：不写“目前每天 0 个”
+        assertEquals(listOf("之后每天 28 个就能完成"), Formatting.stagePace(goal(done = 0.0, elapsed = 0)))   // 还没开始：10000/365=27.4
+    }
+
+    @Test fun `what the card asks for per day is always enough, and it never claims a goal is done before it is`() {
+        // “之后每天 N 就能完成”：按 N 做，到最后一定够。不足 10 的数保留一位小数，同样向上取整
+        assertEquals(listOf("之后每天 2.8 个就能完成"), Formatting.stagePace(goal(done = 0.0, target = 1000.0, elapsed = 0)))       // 1000/365=2.74
+        assertEquals(listOf("目前每天 143 个", "之后每天 0.1 个就能完成"), Formatting.stagePace(goal(done = 9986.0)))   // 还差 14 个、还有 295 天：14/295=0.05
+        // 没达成就不显示 100%
+        assertEquals("99.9%", Formatting.stagePercent(goal(done = 9996.0)))
+        assertEquals(listOf("共完成 9999 个，是目标的 99%"), Formatting.stagePace(goal(done = 9999.0, elapsed = 365, status = PlanStatus.ENDED)))
+        // 平均下来是 0 时不写“目前每天 0 分钟”
+        assertEquals(listOf("之后每天 21 分钟就能完成"), Formatting.stagePace(goal(valueType = ValueType.DURATION, unit = null, done = 1.0, target = 6000.0)))   // 70 天共 1 分钟；5999/295=20.3
     }
 
     @Test fun `the editor hint works the total out per day`() {
@@ -146,5 +161,6 @@ class FormattingTest {
         assertEquals("到 2027年12月19日 共 365 天，平均每天约 28 个", Formatting.totalHint(10000.0, "个", d("2026-12-20"), d("2027-12-19")))
         assertEquals("到 2027年12月19日 共 365 天，平均每天约 17 分钟", Formatting.totalHint(6000.0, "分钟", d("2026-12-20"), d("2027-12-19")))
         assertEquals("到 2026年12月20日 共 1 天，平均每天约 50", Formatting.totalHint(50.0, "", d("2026-12-20"), d("2026-12-20")))
+        assertEquals("到 2027年12月19日 共 365 天，平均每天约 2.8 个", Formatting.totalHint(1000.0, "个", d("2026-12-20"), d("2027-12-19")))
     }
 }

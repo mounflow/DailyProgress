@@ -26,7 +26,7 @@ import com.dailyprogress.app.domain.stats.Formatting
 import com.dailyprogress.app.domain.stats.StageGoal
 
 /**
- * 阶段目标卡片：标题和完成百分比、累计 / 目标、带时间刻度的进度条、“按时间应到 …”、“目前每天 …”。只读，不点。
+ * 阶段目标卡片：标题和完成百分比、累计 / 目标、带时间刻度的进度条、“按时间应到 …”、“目前每天 …”“之后每天 …”（各占一行）。只读，不点。
  * 进度条上的竖线是时间走到哪了；填充超过竖线，就是比截止日期要求的快。
  * [heading] 默认是计划名；放在计划详情页时传 “阶段目标”，因为标题栏已经写着计划名。
  */
@@ -79,9 +79,10 @@ fun StageGoalCard(goal: StageGoal, modifier: Modifier = Modifier, heading: Strin
             Spacer(Modifier.height(12.dp))
             Text(time, Modifier.testTag("stage-time"), style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
         }
-        if (pace.isNotEmpty()) {
-            Spacer(Modifier.height(8.dp))
-            Text(pace, Modifier.testTag("stage-pace"), style = MaterialTheme.typography.bodyMedium)
+        // 一句一行：卡片变窄（同时有几个目标）时也不会折行后剩一个字掉到下一行
+        pace.forEachIndexed { index, line ->
+            Spacer(Modifier.height(if (index == 0) 12.dp else 4.dp))
+            Text(line, if (index == 0) Modifier.testTag("stage-pace") else Modifier, style = MaterialTheme.typography.bodyMedium)
         }
     }
 }

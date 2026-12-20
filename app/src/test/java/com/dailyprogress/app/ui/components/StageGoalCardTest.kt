@@ -1,14 +1,20 @@
 package com.dailyprogress.app.ui.components
 
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.dailyprogress.app.domain.model.PlanStatus
@@ -17,6 +23,7 @@ import com.dailyprogress.app.domain.stats.StageGoal
 import com.dailyprogress.app.testutil.Fixtures.d
 import com.dailyprogress.app.ui.theme.DailyProgressTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -32,25 +39,66 @@ class StageGoalCardTest {
     @get:Rule val compose = createComposeRule()
 
     private val goal = StageGoal(1, "俯卧撑", ValueType.COUNT, "个", 2350.0, 10000.0, d("2026-01-01"), d("2026-12-31"), 365, 70, 50, PlanStatus.ACTIVE)
+    private val longName = "每天坚持做俯卧撑锻炼上肢力量争取一年之内完成一万 个".padEnd(50, '好')
+    private val reading = StageGoal(1, longName, ValueType.DURATION, null, 2720.0, 6000.0, d("2026-01-01"), d("2026-12-31"), 365, 70, 50, PlanStatus.ACTIVE)
 
     private fun show(g: StageGoal) {
         compose.setContent { DailyProgressTheme { StageGoalCard(g, Modifier.padding(16.dp)) } }
     }
 
+    /** 大字号下显示一张给定宽度的卡片 */
+    private fun showLarge(g: StageGoal, cardWidth: androidx.compose.ui.unit.Dp) {
+        compose.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(compose.density.density, fontScale = 1.3f)) {
+                DailyProgressTheme { StageGoalCard(g, Modifier.padding(16.dp).width(cardWidth)) }
+            }
+        }
+    }
+
+    private fun layoutOf(text: String): TextLayoutResult {
+        val results = mutableListOf<TextLayoutResult>()
+        compose.onNodeWithText(text).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(results) }
+        return results.single()
+    }
+
+    private fun SemanticsNodeInteraction.width() = getBoundsInRoot().let { it.right - it.left }
+
+    /**
+     * 这行字完整显示，而且整个落在卡片里。
+     * 不用 hasVisualOverflow：它拿文字自己的宽度和排版时可用的最大宽度比，单行文字永远算“溢出”，测不出真被裁的情况。
+     * 这里看的是每一行的两端都在文字自己的范围里、没有被省略、行数没被高度截掉；
+     * 再量没被裁的边界（getBoundsInRoot 会被卡片的圆角裁掉，量出来永远在卡片里）。
+     */
+    private fun assertWholeInside(text: String) {
+        val layout = layoutOf(text)
+        assertFalse("$text 高度不够，行被截掉了", layout.didOverflowHeight)
+        for (i in 0 until layout.lineCount) {
+            assertFalse("$text 第 $i 行被省略了", layout.isLineEllipsized(i))
+            assertTrue("$text 第 $i 行伸出了自己的范围: ${layout.getLineRight(i)} > ${layout.size.width}", layout.getLineRight(i) <= layout.size.width + 0.5f)
+            assertTrue("$text 第 $i 行伸到了左边外面", layout.getLineLeft(i) >= -0.5f)
+        }
+        // 文字自己的宽度不能比它在屏幕上占的位置宽，宽出去的部分会被裁（比如被外面的小格子挤掉）
+        val node = compose.onNodeWithText(text).getBoundsInRoot()
+        val nodeWidth = with(compose.density) { (node.right - node.left).toPx() }
+        assertTrue("$text 比自己的位置宽，伸出去的部分会被裁: ${layout.size.width} > $nodeWidth", layout.size.width <= nodeWidth + 1f)
+        val b = compose.onNodeWithText(text).getUnclippedBoundsInRoot()
+        val card = compose.onNodeWithTag("stage-card").getBoundsInRoot()
+        assertTrue("$text 被挤出卡片: $b / $card", b.left >= card.left && b.right <= card.right && b.bottom <= card.bottom && b.top >= card.top)
+    }
+
     @Test fun `the card shows the goal, where it stands, and how much per day`() {
         show(goal)
-        listOf("俯卧撑", "23.5%", "2350 / 10000 个", "按时间应到 19% · 还剩 295 天", "目前每天 34 个，之后每天 26 个就能完成").forEach {
+        listOf("俯卧撑", "23.5%", "2350 / 10000 个", "按时间应到 19% · 还剩 295 天", "目前每天 34 个", "之后每天 26 个就能完成").forEach {
             compose.onNodeWithText(it).assertIsDisplayed()
         }
     }
 
     @Test fun `the bar fills to the progress and marks where time says it should be`() {
         show(goal)
-        fun width(tag: String) = compose.onNodeWithTag(tag).getBoundsInRoot().let { it.right - it.left }
-        fun middle(tag: String) = compose.onNodeWithTag(tag).getBoundsInRoot().let { (it.left + it.right) / 2 }
-        assertEquals(0.235f, (width("stage-fill") / width("stage-bar")), 0.01f)
+        assertEquals(0.235f, (compose.onNodeWithTag("stage-fill").width() / compose.onNodeWithTag("stage-bar").width()), 0.01f)
         val bar = compose.onNodeWithTag("stage-bar").getBoundsInRoot()
-        assertEquals((70.0 / 365).toFloat(), ((middle("stage-marker") - bar.left) / width("stage-bar")), 0.01f)
+        val marker = compose.onNodeWithTag("stage-marker").getBoundsInRoot()
+        assertEquals((70.0 / 365).toFloat(), (((marker.left + marker.right) / 2 - bar.left) / (bar.right - bar.left)), 0.01f)
     }
 
     @Test fun `a finished goal that fell short shows the result and nothing about time`() {
@@ -58,6 +106,12 @@ class StageGoalCardTest {
         compose.onNodeWithText("共完成 9200 个，是目标的 92%").assertIsDisplayed()
         compose.onNodeWithTag("stage-time").assertDoesNotExist()
         compose.onNodeWithText("92%").assertIsDisplayed()
+    }
+
+    @Test fun `a goal that expired while paused reads like a finished one`() {
+        show(goal.copy(elapsedDays = 365, status = PlanStatus.PAUSED, deadlinePassed = true))
+        compose.onNodeWithText("今天是最后一天").assertDoesNotExist()
+        compose.onNodeWithText("共完成 2350 个，是目标的 24%").assertIsDisplayed()
     }
 
     @Test fun `a finished goal that was reached says so`() {
@@ -78,21 +132,30 @@ class StageGoalCardTest {
     @Test
     @Config(qualifiers = "w360dp-h891dp-xxhdpi")
     fun `a long title and a duration goal fit on a narrow screen with large text`() {
-        val longName = "每天坚持做俯卧撑锻炼上肢力量争取一年之内完成一万 个".padEnd(50, '好')
-        val g = StageGoal(1, longName, ValueType.DURATION, null, 2720.0, 6000.0, d("2026-01-01"), d("2026-12-31"), 365, 70, 50, PlanStatus.ACTIVE)
-        compose.setContent {
-            CompositionLocalProvider(LocalDensity provides Density(compose.density.density, fontScale = 1.3f)) {
-                DailyProgressTheme { StageGoalCard(g, Modifier.padding(16.dp)) }
-            }
-        }
+        showLarge(reading, 328.dp)                                        // 360 − 16×2：只有一张卡片时的宽度
         compose.onNodeWithTag("stage-card").assertIsDisplayed()
-        compose.onNodeWithText("45 小时 20 分钟 / 100 小时").assertIsDisplayed()
-        compose.onNodeWithText("目前每天 39 分钟，之后每天 12 分钟就能完成").assertIsDisplayed()
-        // 所有文字都在卡片里，没有被挤出边界
-        val card = compose.onNodeWithTag("stage-card").getBoundsInRoot()
-        listOf("45 小时 20 分钟 / 100 小时", "按时间应到 19% · 还剩 295 天", "目前每天 39 分钟，之后每天 12 分钟就能完成", "45.3%").forEach { text ->
-            val b = compose.onNodeWithText(text).getBoundsInRoot()
-            assertTrue("$text 被挤出卡片: $b / $card", b.left >= card.left && b.right <= card.right && b.bottom <= card.bottom)
+        listOf("45 小时 20 分钟 / 100 小时", "按时间应到 19% · 还剩 295 天", "目前每天 39 分钟", "之后每天 12 分钟就能完成", "45.3%").forEach {
+            compose.onNodeWithText(it).assertIsDisplayed()
+            assertWholeInside(it)
         }
+        // 标题只有一行，放不下就省略
+        val title = compose.onNodeWithText(longName)
+        assertEquals(1, layoutOf(longName).lineCount)
+        assertTrue(layoutOf(longName).hasVisualOverflow)                 // 50 个字，确实被省略了
+        assertWholeInside("45.3%")
+        title.getBoundsInRoot()
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h891dp-xxhdpi")
+    fun `each pace sentence keeps its own line in a card of the width used when there are several goals`() {
+        // 今日页有两张卡片时每张 272dp 宽（360 − 16×2 − 56）
+        showLarge(goal, 272.dp)
+        // 两句各占一行，不会折行后剩一个字掉到下一行
+        listOf("目前每天 34 个", "之后每天 26 个就能完成", "按时间应到 19% · 还剩 295 天").forEach {
+            assertEquals("$it 折行了", 1, layoutOf(it).lineCount)
+            assertWholeInside(it)
+        }
+        compose.onNodeWithTag("stage-pace").assertIsDisplayed()
     }
 }

@@ -85,11 +85,14 @@ object Formatting {
         return "$done / ${stageAmount(goal.target, unit)}"
     }
 
-    /** “23.5%”“14%”，一位小数；达成后一律 “100%” */
-    fun stagePercent(goal: StageGoal): String =
-        if (goal.reached) "100%" else number(round(goal.progress * 1000) / 10) + "%"
+    /** “23.5%”“14%”，一位小数；达成后一律 “100%”，没达成最多到 99.9% */
+    fun stagePercent(goal: StageGoal): String {
+        if (goal.reached) return "100%"
+        val percent = round(goal.progress * 1000) / 10
+        return (if (percent >= 100.0) "99.9" else number(percent)) + "%"
+    }
 
-    /** “按时间应到 19% · 还剩 295 天”“今天是最后一天”“目标已达成，比截止日期早 295 天”“目标已达成”；结束后没达成时没有可说的，返回 "" */
+    /** “按时间应到 19% · 还剩 295 天”“今天是最后一天”“目标已达成，比截止日期早 295 天”“目标已达成”；到期没达成时没有可说的，返回 "" */
     fun stageTime(goal: StageGoal): String = when {
         goal.reached -> if (goal.remainingDays > 0) "目标已达成，比截止日期早 ${goal.remainingDays} 天" else "目标已达成"
         goal.finished -> ""
@@ -98,20 +101,24 @@ object Formatting {
     }
 
     /**
-     * “目前每天 34 个，之后每天 26 个就能完成”“目前每天 20 个，之后每天要 30 个”。
-     * 还没有记录或还没开始时只说后半句；最后一天是 “还差 7650 个”；结束后没达成是 “共完成 9200 个，是目标的 92%”；其余返回 ""。
+     * 每天做多少，一句一行：“目前每天 34 个”“之后每天 26 个就能完成”，赶不上时是 “之后每天要 30 个”。
+     * 没有可比的“目前”时（还没有记录、还没开始、平均下来是 0）只有“之后每天 N 就能完成”；
+     * 最后一天是 “还差 7650 个”；到期没达成是 “共完成 9200 个，是目标的 92%”；其余没有，返回空表。
+     * N 取整后一定够：按它做，到最后不少于目标。
      */
-    fun stagePace(goal: StageGoal): String {
+    fun stagePace(goal: StageGoal): List<String> {
         val unit = stageUnit(goal)
-        if (goal.reached) return ""
-        if (goal.finished) return "共完成 ${stageAmount(goal.done, unit)}，是目标的 ${(goal.progress * 100).roundToInt()}%"
-        val needed = goal.neededPerDay ?: return "还差 ${stageAmount(goal.remaining, unit)}"
-        val average = goal.averagePerDay
+        if (goal.reached) return emptyList()
+        if (goal.finished) return listOf("共完成 ${stageAmount(goal.done, unit)}，是目标的 ${minOf((goal.progress * 100).roundToInt(), 99)}%")
+        val needed = goal.neededPerDay ?: return listOf("还差 ${stageAmount(goal.remaining, unit)}")
         val neededText = perDay(needed, unit, roundUp = true)
         // 单位是拉丁字母（如 pcs）时和后面的字之间留一个空格；中文单位不留
         val gap = if (neededText.last().code < 128) " " else ""
-        val after = if (average != null && goal.done > 0.0 && needed > average) "之后每天要 $neededText" else "之后每天 $neededText${gap}就能完成"
-        return if (average == null || goal.done <= 0.0) after else "目前每天 ${perDay(average, unit)}，$after"
+        val after = "之后每天 $neededText${gap}就能完成"
+        val average = goal.averagePerDay
+        if (average == null || goal.done <= 0.0 || shownPerDay(average, unit, roundUp = false) <= 0.0) return listOf(after)
+        val averageText = "目前每天 ${perDay(average, unit)}"
+        return if (needed > average) listOf(averageText, "之后每天要 $neededText") else listOf(averageText, after)
     }
 
     /**
@@ -129,12 +136,24 @@ object Formatting {
     private fun stageAmount(amount: Double, unit: String): String =
         if (unit.isEmpty()) number(amount) else value(amount, unit)
 
-    /** 每天的量：分钟取整到分钟、走 duration；其余 ≥ 10 取整（平均四舍五入，需要向上取整），< 10 保留一位小数；没有单位只有数字 */
-    private fun perDay(amount: Double, unit: String, roundUp: Boolean = false): String {
-        val whole = if (roundUp) ceil(amount) else round(amount)
-        val shown = if (abs(amount) >= 10.0) whole else round(amount * 10) / 10
+    /**
+     * 每天的量取成多少：分钟取整到分钟；其余 ≥ 10 取整，< 10 保留一位小数。
+     * roundUp 时一律向上取整，否则四舍五入
+     */
+    private fun shownPerDay(amount: Double, unit: String, roundUp: Boolean): Double {
+        val coarse = unit == "分钟" || abs(amount) >= 10.0
         return when {
-            unit == "分钟" -> duration(whole)
+            roundUp -> if (coarse) ceil(amount) else ceil(amount * 10) / 10
+            coarse -> round(amount)
+            else -> round(amount * 10) / 10
+        }
+    }
+
+    /** 每天的量的写法：分钟走 duration（“1 小时 6 分钟”）；有单位是 “34 个”；没有单位只有数字 */
+    private fun perDay(amount: Double, unit: String, roundUp: Boolean = false): String {
+        val shown = shownPerDay(amount, unit, roundUp)
+        return when {
+            unit == "分钟" -> duration(shown)
             unit.isEmpty() -> number(shown)
             else -> "${number(shown)} $unit"
         }
