@@ -122,4 +122,18 @@ class StageGoalTest {
         assertNull(first.averagePerDay)
         assertEquals(10000.0 / 365, first.neededPerDay!!, 1e-9)
     }
+
+    @Test fun `a paused plan whose deadline has passed counts as finished`() {
+        // statusOn 只把“进行中且过了截止日期”转成已结束，暂停的一直是暂停
+        val closing = stage.copy(endDate = d("2026-12-19"))
+        val h = history(start to closing, d("2026-12-01") to closing.copy(status = PlanStatus.PAUSED), title = "俯卧撑", startDate = start, logs = fiftyDays())
+        val g = StatsCalculator.stageGoal(h, d("2026-12-20"))!!
+        assertEquals(PlanStatus.PAUSED, g.status)
+        assertTrue(g.deadlinePassed); assertTrue(g.finished)
+        assertFalse(g.pendingToday)
+        assertNull(g.neededPerDay); assertEquals(0, g.remainingDays); assertEquals(2350.0, g.done, 1e-9)
+        // 截止日当天还没过
+        val lastDay = StatsCalculator.stageGoal(h, d("2026-12-19"))!!
+        assertFalse(lastDay.deadlinePassed); assertFalse(lastDay.finished)
+    }
 }

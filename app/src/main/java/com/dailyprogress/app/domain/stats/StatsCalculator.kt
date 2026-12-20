@@ -194,6 +194,7 @@ object StatsCalculator {
             status = history.plan.statusOn(today),
             // 今天进行中、是应做日、还没记：见 StageGoal.pendingToday
             pendingToday = ScheduleRules.isActive(history, today) && ScheduleRules.dueOn(config, today) && history.logs[today]?.value == null,
+            deadlinePassed = today.isAfter(end),
         )
     }
 
