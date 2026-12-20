@@ -7,6 +7,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -14,6 +15,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.dailyprogress.app.domain.model.PlanStatus
 import com.dailyprogress.app.domain.model.ValueType
 import com.dailyprogress.app.domain.stats.HistoryCellState
@@ -22,7 +24,14 @@ import com.dailyprogress.app.domain.stats.StageGoal
 import com.dailyprogress.app.domain.stats.StatsCalculator
 import com.dailyprogress.app.domain.usecase.plan.StageGoalData
 import com.dailyprogress.app.testutil.Fixtures.d
+import com.dailyprogress.app.ui.Px
+import com.dailyprogress.app.ui.assertColour
+import com.dailyprogress.app.ui.px
+import com.dailyprogress.app.ui.textLayoutOf
+import com.dailyprogress.app.ui.textColorOf
 import com.dailyprogress.app.ui.theme.DailyProgressTheme
+import com.dailyprogress.app.ui.theme.LightAppColors
+import com.dailyprogress.app.ui.theme.LightColors
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -105,5 +114,41 @@ class StageGoalScreenTest {
         }
         compose.onNodeWithTag("goal-month-2027-12").performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("goal-cell-2027-12-19").assertIsDisplayed()
+    }
+
+    @Test fun `the record of the whole goal is one card with a title and the date range`() {
+        show()
+        val card = compose.onNodeWithTag("goal-card")
+        val c = card.getBoundsInRoot()
+        assertFalse("卡片左上角还是方的", Px.same(LightAppColors.card, compose.px(card, dx = -((c.right - c.left) / 2 - 0.5.dp), dy = -((c.bottom - c.top) / 2 - 0.5.dp))))
+        assertColour(LightAppColors.card, compose.px(card, dx = -((c.right - c.left) / 2 - 10.dp), dy = -((c.bottom - c.top) / 2 - 8.dp)), "卡片")
+        val title = compose.onNodeWithText("整个目标期的记录")
+        assertEquals(15.sp, textLayoutOf(title).layoutInput.style.fontSize)
+        val range = compose.onNodeWithText("2026年12月20日–2027年12月19日 · 共 365 天")
+        assertEquals(12.sp, textLayoutOf(range).layoutInput.style.fontSize)
+        assertColour(LightColors.onSurfaceVariant, textColorOf(range), "日期范围")
+        val t = title.getBoundsInRoot(); val r = range.getBoundsInRoot(); val g = compose.onNodeWithTag("goal-grid").getBoundsInRoot()
+        assertTrue("标题、日期范围、格子墙的顺序不对: $t / $r / $g", t.bottom <= r.top && r.bottom <= g.top && t.left >= c.left)
+    }
+
+    @Test fun `the grid takes its colours from the same place as the plan's history`() {
+        show()
+        assertColour(LightAppColors.heatDone, compose.px(compose.onNodeWithTag("goal-cell-2026-12-20")), "完成")
+        assertColour(LightAppColors.heatMissed, compose.px(compose.onNodeWithTag("goal-cell-2026-12-22")), "今天还没记")
+        assertColour(LightAppColors.heatNone, compose.px(compose.onNodeWithTag("goal-cell-2026-12-23")), "还没到")
+    }
+
+    @Test fun `the weekdays sit in a row of little squares above the calendars`() {
+        show()
+        val squares = compose.onAllNodesWithTag("goal-weekday")
+        assertEquals(7, squares.fetchSemanticsNodes().size)
+        val first = squares[0].getBoundsInRoot()
+        for (i in 0 until 7) {
+            val b = squares[i].getBoundsInRoot()
+            assertEquals("星期格子不在同一行", first.top, b.top)
+            assertTrue("星期格子要在月历上面: $b", b.bottom <= compose.onNodeWithTag("goal-month-2026-12").getBoundsInRoot().top)
+            assertColour(LightAppColors.track, compose.px(squares[i], dy = 7.5.dp), "星期格子")
+        }
+        listOf("一", "二", "三", "四", "五", "六", "日").forEach { compose.onNodeWithText(it).assertIsDisplayed() }
     }
 }

@@ -1,12 +1,9 @@
 package com.dailyprogress.app.ui.components
 
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
@@ -15,7 +12,6 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasText
@@ -36,8 +32,10 @@ import com.dailyprogress.app.domain.stats.PlanHistoryCell
 import com.dailyprogress.app.domain.stats.StageGoal
 import com.dailyprogress.app.domain.stats.StatsCalculator
 import com.dailyprogress.app.testutil.Fixtures.d
+import com.dailyprogress.app.ui.assertColour
+import com.dailyprogress.app.ui.px
 import com.dailyprogress.app.ui.theme.DailyProgressTheme
-import com.dailyprogress.app.ui.theme.LightColors
+import com.dailyprogress.app.ui.theme.LightAppColors
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -64,11 +62,11 @@ class MonthGridTest {
         StatsCalculator.goalMonths(goal, cells.map { PlanHistoryCell(d(it.first), it.second) })
 
     /** 宽 360dp 时格宽正好 12dp，一个月历 84dp 宽 */
-    private fun show(m: List<GoalMonth> = months(), width: Dp = 360.dp, onWhite: Boolean = false, date: LocalDate = today) {
+    private fun show(m: List<GoalMonth> = months(), width: Dp = 360.dp, date: LocalDate = today) {
         compose.setContent {
             DailyProgressTheme {
                 val grid = @Composable { MonthGrid(m, date, Modifier.width(width)) }
-                if (onWhite) Surface(color = Color.White) { grid() } else grid()
+                grid()
             }
         }
     }
@@ -132,28 +130,12 @@ class MonthGridTest {
         show(
             months("2026-12-20" to HistoryCellState.DONE, "2026-12-21" to HistoryCellState.PARTIAL,
                 "2026-12-22" to HistoryCellState.MISSED, "2026-12-23" to HistoryCellState.EXCLUDED),
-            onWhite = true,
         )
-        val primary = LightColors.primary
-        assertColour(primary, "goal-cell-2026-12-20")
-        assertColour(blend(primary, 0.45f), "goal-cell-2026-12-21")
-        assertColour(LightColors.outlineVariant, "goal-cell-2026-12-22")
-        assertColour(LightColors.surfaceContainerHigh, "goal-cell-2026-12-23")
-        assertColour(LightColors.surfaceContainerHigh, "goal-cell-2026-12-24")            // 还没到
-    }
-
-    /** 白底上按 sRGB 分量混合出来的颜色 */
-    private fun blend(fg: Color, alpha: Float) = Color(
-        Color.White.red + (fg.red - Color.White.red) * alpha,
-        Color.White.green + (fg.green - Color.White.green) * alpha,
-        Color.White.blue + (fg.blue - Color.White.blue) * alpha,
-    )
-
-    private fun assertColour(expected: Color, tag: String) {
-        val bitmap = compose.onNodeWithTag(tag).captureToImage()
-        val actual = bitmap.toPixelMap()[bitmap.width / 2, bitmap.height / 2]
-        assertTrue("$tag 的颜色是 $actual，应该是 $expected",
-            abs(expected.red - actual.red) < 0.01f && abs(expected.green - actual.green) < 0.01f && abs(expected.blue - actual.blue) < 0.01f)
+        assertColour(LightAppColors.heatDone, compose.px(compose.onNodeWithTag("goal-cell-2026-12-20")), "完成")
+        assertColour(LightAppColors.heatPartial, compose.px(compose.onNodeWithTag("goal-cell-2026-12-21")), "部分完成")
+        assertColour(LightAppColors.heatMissed, compose.px(compose.onNodeWithTag("goal-cell-2026-12-22")), "未完成")
+        assertColour(LightAppColors.heatNone, compose.px(compose.onNodeWithTag("goal-cell-2026-12-23")), "不计入")
+        assertColour(LightAppColors.heatNone, compose.px(compose.onNodeWithTag("goal-cell-2026-12-24")), "还没到")
     }
 
     @Test fun `today is ringed once, around today's cell`() {
