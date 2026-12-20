@@ -6,15 +6,16 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 
+/** 空状态：居中一句说明，下面一个实心绿的胶囊按钮 */
 @Composable
 fun EmptyState(text: String, actionLabel: String, onAction: () -> Unit, modifier: Modifier = Modifier) {
     Column(
@@ -22,8 +23,8 @@ fun EmptyState(text: String, actionLabel: String, onAction: () -> Unit, modifier
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(text, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
+        Text(text, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.W400), color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
         Spacer(Modifier.height(16.dp))
-        Button(onClick = onAction) { Text(actionLabel) }
+        PillButton(actionLabel, onAction, kind = PillKind.SOLID)
     }
 }
