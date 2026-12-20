@@ -1,0 +1,5 @@
+<resources>
+    <color name="ic_launcher_background">#2E6B5A</color>
+    <!-- 启动时窗口的底色，和 MaterialTheme 的 surface 保持一致 -->
+    <color name="window_background">#F5FAF6</color>
+</resources>

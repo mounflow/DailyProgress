@@ -1,0 +1,49 @@
+package com.dailyprogress.app.di
+
+import com.dailyprogress.app.data.db.AppDatabase
+import com.dailyprogress.app.data.repository.PlanRepositoryImpl
+import com.dailyprogress.app.data.repository.ProgressRepositoryImpl
+import com.dailyprogress.app.data.repository.TaskRepositoryImpl
+import com.dailyprogress.app.domain.repository.PlanRepository
+import com.dailyprogress.app.domain.repository.ProgressRepository
+import com.dailyprogress.app.domain.repository.TaskRepository
+import com.dailyprogress.app.domain.usecase.plan.ObservePlanDetail
+import com.dailyprogress.app.domain.usecase.plan.ObservePlanList
+import com.dailyprogress.app.domain.usecase.plan.PlanUseCases
+import com.dailyprogress.app.domain.usecase.stats.ObserveStats
+import com.dailyprogress.app.domain.usecase.today.ManageTasks
+import com.dailyprogress.app.domain.usecase.today.ObserveDay
+import com.dailyprogress.app.domain.usecase.today.RecordProgress
+import com.dailyprogress.app.ui.plans.PlanDetailViewModel
+import com.dailyprogress.app.ui.plans.PlanEditorViewModel
+import com.dailyprogress.app.ui.plans.PlanListViewModel
+import com.dailyprogress.app.ui.stats.StatsViewModel
+import com.dailyprogress.app.ui.today.TodayViewModel
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import java.time.Clock
+
+class AppContainer(
+    val database: AppDatabase,
+    val clock: Clock = Clock.systemDefaultZone(),
+    computeDispatcher: CoroutineDispatcher = Dispatchers.Default,
+) {
+    val planRepository: PlanRepository = PlanRepositoryImpl(database, clock)
+    val progressRepository: ProgressRepository = ProgressRepositoryImpl(database.progressDao(), clock)
+    val taskRepository: TaskRepository = TaskRepositoryImpl(database.taskDao(), clock)
+
+    val observeDay = ObserveDay(planRepository, taskRepository, computeDispatcher)
+    val recordProgress = RecordProgress(progressRepository)
+    val manageTasks = ManageTasks(taskRepository)
+
+    val observePlanList = ObservePlanList(planRepository, computeDispatcher)
+    val observePlanDetail = ObservePlanDetail(planRepository, computeDispatcher)
+    val planUseCases = PlanUseCases(planRepository)
+    val observeStats = ObserveStats(planRepository, taskRepository, computeDispatcher)
+
+    fun todayViewModel(): TodayViewModel = TodayViewModel(observeDay, recordProgress, manageTasks, clock)
+    fun planListViewModel(): PlanListViewModel = PlanListViewModel(observePlanList, clock)
+    fun planEditorViewModel(planId: Long?): PlanEditorViewModel = PlanEditorViewModel(planId, planUseCases, clock)
+    fun planDetailViewModel(planId: Long): PlanDetailViewModel = PlanDetailViewModel(planId, observePlanDetail, planUseCases, recordProgress, clock)
+    fun statsViewModel(): StatsViewModel = StatsViewModel(observeStats, clock)
+}

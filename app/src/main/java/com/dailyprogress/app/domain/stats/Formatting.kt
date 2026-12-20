@@ -1,0 +1,157 @@
+package com.dailyprogress.app.domain.stats
+
+import com.dailyprogress.app.domain.model.DateRange
+import com.dailyprogress.app.domain.model.PlanConfig
+import com.dailyprogress.app.domain.model.ScheduleType
+import com.dailyprogress.app.domain.model.ValueType
+import java.time.LocalDate
+import java.time.YearMonth
+import java.time.temporal.ChronoUnit
+import kotlin.math.abs
+import kotlin.math.ceil
+import kotlin.math.floor
+import kotlin.math.round
+import kotlin.math.roundToInt
+
+object Formatting {
+    private const val WEEKDAY_CHARS = "一二三四五六日"
+    const val WEEK_PROGRESS_INACTIVE: String = "本周不计入"
+
+    /** “每天 · 50 个”“每周一三五”“每周 3 次”“每天” */
+    fun scheduleSummary(config: PlanConfig): String {
+        val base = when (config.scheduleType) {
+            ScheduleType.DAILY -> "每天"
+            ScheduleType.WEEKLY_DAYS -> "每周" + config.weekDays.sortedBy { it.value }.joinToString("") { WEEKDAY_CHARS[it.value - 1].toString() }
+            ScheduleType.WEEKLY_TIMES -> "每周 ${config.timesPerWeek ?: 0} 次"
+        }
+        val target = config.targetValue
+        return if (target == null) base else "$base · ${value(target, config.valueType.displayUnit(config.unit))}"
+    }
+
+    /** “12/15 · 80%”；应做为 0 时 “本期没有应做项” */
+    fun rate(due: Int, done: Int): String {
+        val percent = StatsCalculator.completionRate(due, done) ?: return "本期没有应做项"
+        return "$done/$due · $percent%"
+    }
+
+    /** “1 小时 30 分钟”“45 分钟” */
+    fun duration(minutes: Double): String {
+        if (minutes < 60.0) return "${number(minutes)} 分钟"
+        val hours = floor(minutes / 60.0).toLong()
+        val rest = minutes - hours * 60.0
+        return if (abs(rest) < 1e-9) "$hours 小时" else "$hours 小时 ${number(rest)} 分钟"
+    }
+
+    /** “50 个”“45 分钟”“3 次”；“分钟”走 duration，“90 分钟”显示成“1 小时 30 分钟” */
+    fun value(value: Double, unit: String): String =
+        if (unit == "分钟") duration(value) else "${number(value)} $unit"
+
+    /** 只去掉末尾的 .0：50.0 → “50”，12.5 → “12.5”。求和带来的浮点误差先四舍五入到两位小数（1.1 + 2.2 → “3.3”） */
+    fun number(value: Double): String {
+        val cents = round(value * 100) / 100
+        val r = round(cents)
+        return if (abs(cents - r) < 1e-9) r.toLong().toString() else cents.toString()
+    }
+
+    /** “30/50 个”“45/90 分钟”。时长一律写成分钟：按小时拆开会读成“45/1 小时 30 分钟” */
+    fun progress(value: Double, target: Double, unit: String): String = "${number(value)}/${number(target)} $unit"
+
+    /** “12月19日” */
+    fun dateLabel(date: LocalDate): String = "${date.monthValue}月${date.dayOfMonth}日"
+
+    /** “今天 · 12月19日 周六”“12月18日 周五” */
+    fun dayTitle(date: LocalDate, today: LocalDate): String {
+        val label = "${dateLabel(date)} 周${WEEKDAY_CHARS[date.dayOfWeek.value - 1]}"
+        return if (date == today) "今天 · $label" else label
+    }
+
+    /** “12月14日–12月20日” */
+    fun rangeLabel(range: DateRange): String = "${dateLabel(range.from)}–${dateLabel(range.to)}"
+
+    /** “2026年12月” */
+    fun monthLabel(month: YearMonth): String = "${month.year}年${month.monthValue}月"
+
+    /** active 为 false 时是 WEEK_PROGRESS_INACTIVE；否则 “本周 已记 1/3” */
+    fun weekProgress(done: Int, due: Int, active: Boolean): String =
+        if (!active) WEEK_PROGRESS_INACTIVE else "本周 已记 $done/$due"
+
+    /** “阶段 45%”，四舍五入到整数百分比 */
+    fun stage(progress: Double): String = "阶段 ${(progress * 100).roundToInt()}%"
+
+    /** “2350 / 10000 个”“45 小时 20 分钟 / 100 小时”；没有单位是 “2350 / 10000” */
+    fun stageNumbers(goal: StageGoal): String {
+        val unit = stageUnit(goal)
+        val done = if (unit == "分钟") duration(goal.done) else number(goal.done)
+        return "$done / ${stageAmount(goal.target, unit)}"
+    }
+
+    /** “23.5%”“14%”，一位小数；达成后一律 “100%” */
+    fun stagePercent(goal: StageGoal): String =
+        if (goal.reached) "100%" else number(round(goal.progress * 1000) / 10) + "%"
+
+    /** “按时间应到 19% · 还剩 295 天”“今天是最后一天”“目标已达成，比截止日期早 295 天”“目标已达成”；结束后没达成时没有可说的，返回 "" */
+    fun stageTime(goal: StageGoal): String = when {
+        goal.reached -> if (goal.remainingDays > 0) "目标已达成，比截止日期早 ${goal.remainingDays} 天" else "目标已达成"
+        goal.finished -> ""
+        goal.remainingDays > 0 -> "按时间应到 ${(goal.timeProgress * 100).roundToInt()}% · 还剩 ${goal.remainingDays} 天"
+        else -> "今天是最后一天"
+    }
+
+    /**
+     * “目前每天 34 个，之后每天 26 个就能完成”“目前每天 20 个，之后每天要 30 个”。
+     * 还没有记录或还没开始时只说后半句；最后一天是 “还差 7650 个”；结束后没达成是 “共完成 9200 个，是目标的 92%”；其余返回 ""。
+     */
+    fun stagePace(goal: StageGoal): String {
+        val unit = stageUnit(goal)
+        if (goal.reached) return ""
+        if (goal.finished) return "共完成 ${stageAmount(goal.done, unit)}，是目标的 ${(goal.progress * 100).roundToInt()}%"
+        val needed = goal.neededPerDay ?: return "还差 ${stageAmount(goal.remaining, unit)}"
+        val average = goal.averagePerDay
+        val neededText = perDay(needed, unit, roundUp = true)
+        // 单位是拉丁字母（如 pcs）时和后面的字之间留一个空格；中文单位不留
+        val gap = if (neededText.last().code < 128) " " else ""
+        val after = if (average != null && goal.done > 0.0 && needed > average) "之后每天要 $neededText" else "之后每天 $neededText${gap}就能完成"
+        return if (average == null || goal.done <= 0.0) after else "目前每天 ${perDay(average, unit)}，$after"
+    }
+
+    /**
+     * 编辑器里填了阶段总量和截止日期后的提示：“到 2027年12月19日 共 365 天，平均每天约 28 个”。
+     * 每天的量向上取整，和卡片上 “之后每天 28 个就能完成” 是同一个数：按它做，到最后一定够。
+     */
+    fun totalHint(total: Double, unit: String, start: LocalDate, end: LocalDate): String {
+        val days = (ChronoUnit.DAYS.between(start, end) + 1).coerceAtLeast(1)
+        val label = "${end.year}年${end.monthValue}月${end.dayOfMonth}日"
+        return "到 $label 共 $days 天，平均每天约 ${perDay(total / days, unit, roundUp = true)}"
+    }
+
+    private fun stageUnit(goal: StageGoal): String = goal.valueType.displayUnit(goal.unit)
+
+    private fun stageAmount(amount: Double, unit: String): String =
+        if (unit.isEmpty()) number(amount) else value(amount, unit)
+
+    /** 每天的量：分钟取整到分钟、走 duration；其余 ≥ 10 取整（平均四舍五入，需要向上取整），< 10 保留一位小数；没有单位只有数字 */
+    private fun perDay(amount: Double, unit: String, roundUp: Boolean = false): String {
+        val whole = if (roundUp) ceil(amount) else round(amount)
+        val shown = if (abs(amount) >= 10.0) whole else round(amount * 10) / 10
+        return when {
+            unit == "分钟" -> duration(whole)
+            unit.isEmpty() -> number(shown)
+            else -> "${number(shown)} $unit"
+        }
+    }
+
+    /** “仅打卡”“数量 · 每次 50 个”“数量 · 不设目标”“时长 · 每次 30 分钟”“时长 · 不设目标” */
+    fun targetSummary(config: PlanConfig): String = when (config.valueType) {
+        ValueType.NONE -> "仅打卡"
+        ValueType.COUNT ->
+            config.targetValue?.let { "数量 · 每次 " + value(it, ValueType.COUNT.displayUnit(config.unit)) } ?: "数量 · 不设目标"
+        ValueType.DURATION ->
+            config.targetValue?.let { "时长 · 每次 " + value(it, "分钟") } ?: "时长 · 不设目标"
+    }
+
+    /** 趋势柱状图的横轴标签：周是周一那天的 “M/d”（如“12/14”），月是 “M月”（如“12月”） */
+    fun trendLabel(point: TrendPoint, unit: TrendUnit): String = when (unit) {
+        TrendUnit.WEEK -> "${point.from.monthValue}/${point.from.dayOfMonth}"
+        TrendUnit.MONTH -> "${point.from.monthValue}月"
+    }
+}

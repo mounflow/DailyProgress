@@ -1,0 +1,10 @@
+.gradle/
+.kotlin/
+build/
+local.properties
+*.iml
+.idea/
+# 开发过程的临时工作区（任务记录、构建日志）
+.superpowers/
+
+.DS_Store
