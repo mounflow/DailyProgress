@@ -10,14 +10,20 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -30,8 +36,19 @@ import com.dailyprogress.app.testutil.Fixtures.config
 import com.dailyprogress.app.testutil.Fixtures.d
 import com.dailyprogress.app.testutil.Fixtures.history
 import com.dailyprogress.app.testutil.Fixtures.logs
+import com.dailyprogress.app.ui.Px
+import com.dailyprogress.app.ui.assertColour
+import com.dailyprogress.app.ui.midX
+import com.dailyprogress.app.ui.midY
+import com.dailyprogress.app.ui.px
+import com.dailyprogress.app.ui.textColorOf
+import com.dailyprogress.app.ui.textLayoutOf
 import com.dailyprogress.app.ui.theme.DailyProgressTheme
+import com.dailyprogress.app.ui.theme.Dimens
+import com.dailyprogress.app.ui.theme.LightAppColors
+import com.dailyprogress.app.ui.theme.LightColors
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -56,7 +73,7 @@ class PlanDetailScreenTest {
             weekProgress = "本周 已记 1/6", stage = null, cells = cells, trend = listOf(TrendPoint(d("2026-12-14"), d("2026-12-20"), 6, 1)), totalDone = 1, totalValue = 50.0)
     }
     private fun state(status: PlanStatus = PlanStatus.ACTIVE, confirm: ConfirmRequest? = null) =
-        PlanDetailUiState(data = data(status), loaded = true, confirm = confirm, sheet = null, message = null, deleted = false)
+        PlanDetailUiState(data = data(status), loaded = true, confirm = confirm, sheet = null, message = null, deleted = false, today = d("2026-12-19"))
 
     @Test fun `an active plan shows the overview, totals, trend, and all actions`() {
         compose.setContent { DailyProgressTheme { PlanDetailContent(state(), PlanDetailActions()) } }
@@ -65,8 +82,10 @@ class PlanDetailScreenTest {
         compose.onNodeWithText("数量 · 每次 50 个").assertIsDisplayed()
         compose.onNodeWithText("本周 已记 1/6").assertIsDisplayed()
         compose.onNodeWithText("最近 12 周").assertIsDisplayed()
-        compose.onNodeWithText("累计完成 1 次").assertIsDisplayed()
-        compose.onNodeWithText("累计 50 个").assertIsDisplayed()
+        compose.onNodeWithText("累计完成").assertIsDisplayed()        // 小卡片：标签和数字是两个节点
+        compose.onNodeWithText("1 次").assertIsDisplayed()
+        compose.onNodeWithText("累计").assertIsDisplayed()
+        compose.onNodeWithText("50 个").assertIsDisplayed()
         compose.onNodeWithTag("trend-bar-0").assertExists()
         compose.onNodeWithTag("detail-edit").assertExists()
         compose.onNodeWithTag("detail-pause").assertExists()
@@ -121,6 +140,8 @@ class PlanDetailScreenTest {
         compose.onNodeWithText("会同时删除 2 条执行记录，删除后不可恢复。想保留历史，可以用“结束”。").assertIsDisplayed()
         compose.onNodeWithTag("confirm-ok").performClick()
         assertEquals(1, confirmed)
+        // 页面上操作里的“删除”也是这两个字：找对话框里确认按钮上的那一个
+        assertColour(LightColors.error, textColorOf(compose.onNode(hasText("删除") and hasAnyAncestor(hasTestTag("confirm-ok")), useUnmergedTree = true)), "删除按钮的字")
     }
 
     @Test
@@ -183,5 +204,119 @@ class PlanDetailScreenTest {
         compose.setContent { DailyProgressTheme { PlanDetailContent(state().copy(data = data(PlanStatus.ACTIVE).copy(stage = g)), PlanDetailActions(onOpenGoal = { opened++ })) } }
         compose.onNodeWithTag("stage-card").performClick()
         assertEquals(1, opened)
+    }
+
+    private val actionButtons = listOf("detail-edit" to "编辑", "detail-pause" to "暂停", "detail-end" to "结束", "detail-delete" to "删除")
+
+    /** 四个操作按钮排成 rows 行；每个不窄于 68dp、字不被截断；同一行里不重叠 */
+    private fun assertActionsInRows(rows: Int) {
+        actionButtons.forEach { (tag, _) -> compose.onNodeWithTag(tag).performScrollTo().assertIsDisplayed() }
+        val bounds = actionButtons.map { (tag, _) -> compose.onNodeWithTag(tag).getBoundsInRoot() }
+        assertEquals("按钮排成的行数不对", rows, bounds.map { it.top }.toSet().size)
+        actionButtons.zip(bounds).forEach { (pair, b) ->
+            val (tag, label) = pair
+            assertTrue("$tag 太窄: $b", (b.right - b.left) >= 68.dp)
+            val layout = textLayoutOf(compose.onNodeWithText(label, useUnmergedTree = true))
+            assertTrue("$tag 的字被截断", layout.lineCount == 1 && !layout.isLineEllipsized(0))
+        }
+        bounds.zipWithNext().forEach { (a, b) -> if (a.top == b.top) assertTrue("按钮叠在一起: $a / $b", a.right + 8.dp <= b.left) }
+    }
+
+    @Test fun `the info card labels the schedule and how the plan is recorded, with this week on its own line`() {
+        compose.setContent { DailyProgressTheme { PlanDetailContent(state(), PlanDetailActions()) } }
+        val card = compose.onNodeWithTag("detail-info")
+        val c = card.getBoundsInRoot()
+        assertFalse("信息卡片左上角还是方的", Px.same(LightAppColors.card, compose.px(card, dx = -((c.right - c.left) / 2 - 0.5.dp), dy = -((c.bottom - c.top) / 2 - 0.5.dp))))
+        for ((label, value) in listOf("排期" to "每天 · 50 个", "记录方式" to "数量 · 每次 50 个")) {
+            val l = compose.onNodeWithText(label).getBoundsInRoot()
+            val v = compose.onNodeWithText(value).getBoundsInRoot()
+            assertEquals(12.sp, textLayoutOf(compose.onNodeWithText(label)).layoutInput.style.fontSize)
+            assertColour(LightColors.onSurfaceVariant, textColorOf(compose.onNodeWithText(label)), label)
+            assertTrue("“$value”不在“$label”右边: $l / $v", v.left >= l.right && abs((v.midY - l.midY).value) < 3f)
+        }
+        val week = compose.onNodeWithText("本周 已记 1/6")
+        assertEquals(FontWeight.W700, textLayoutOf(week).layoutInput.style.fontWeight)
+        val w = week.getBoundsInRoot()
+        assertTrue("“本周 已记 1/6”没有靠右: $w / $c", abs((c.right - w.right).value - Dimens.cardPadding.value) < 0.5f)
+    }
+
+    @Test fun `the totals are two small tiles side by side`() {
+        compose.setContent { DailyProgressTheme { PlanDetailContent(state(), PlanDetailActions()) } }
+        val done = compose.onNodeWithTag("detail-total-done").getBoundsInRoot()
+        val value = compose.onNodeWithTag("detail-total-value").getBoundsInRoot()
+        assertTrue("两个小卡片没有并排: $done / $value", abs((done.top - value.top).value) < 0.01f && done.right < value.left)
+        assertEquals(28.sp, textLayoutOf(compose.onNodeWithText("1 次")).layoutInput.style.fontSize)
+    }
+
+    @Test fun `without a total value there is one tile as wide as the page`() {
+        val s = state().copy(data = data(PlanStatus.ACTIVE).copy(totalValue = null))
+        compose.setContent { DailyProgressTheme { PlanDetailContent(s, PlanDetailActions()) } }
+        compose.onNodeWithTag("detail-total-value").assertDoesNotExist()
+        compose.onNodeWithText("累计 50 个").assertDoesNotExist()
+        assertEquals(379f, compose.onNodeWithTag("detail-total-done").getBoundsInRoot().let { (it.right - it.left).value }, 0.01f)
+    }
+
+    @Test fun `the history and the trend each sit in a card with their title inside`() {
+        compose.setContent { DailyProgressTheme { PlanDetailContent(state(), PlanDetailActions()) } }
+        for ((tag, title) in listOf("detail-history" to "最近三个月的记录", "detail-trend" to "最近 12 周")) {
+            val card = compose.onNodeWithTag(tag)
+            val c = card.getBoundsInRoot()
+            assertFalse("$tag 左上角还是方的", Px.same(LightAppColors.card, compose.px(card, dx = -((c.right - c.left) / 2 - 0.5.dp), dy = -((c.bottom - c.top) / 2 - 0.5.dp))))
+            // 离左边 4dp、离上边 14dp：在 22dp 的圆角里面，又在左边的留白里
+            assertColour(LightAppColors.card, compose.px(card, dx = 4.dp, dy = -((c.bottom - c.top) / 2 - 14.dp)), tag)
+            val t = compose.onNodeWithText(title).getBoundsInRoot()
+            assertTrue("标题不在卡片里靠上的位置: $t / $c", t.left >= c.left && t.right <= c.right && t.top >= c.top && (t.top - c.top).value <= Dimens.cardPadding.value + 0.5f)
+            assertEquals(15.sp, textLayoutOf(compose.onNodeWithText(title)).layoutInput.style.fontSize)
+        }
+        assertTrue("热力图不在标题下面", compose.onNodeWithTag("history-heatmap").getBoundsInRoot().top >= compose.onNodeWithText("最近三个月的记录").getBoundsInRoot().bottom)
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h891dp-xxhdpi")
+    fun `on a 320dp screen the four actions fall back to two rows`() {
+        compose.setContent { DailyProgressTheme { PlanDetailContent(state(), PlanDetailActions()) } }
+        assertActionsInRows(2)
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h891dp-xxhdpi")
+    fun `with large text the four actions fall back to two rows`() {
+        val density = compose.density.density
+        compose.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(density, fontScale = 1.3f)) {
+                DailyProgressTheme { PlanDetailContent(state(), PlanDetailActions()) }
+            }
+        }
+        assertActionsInRows(2)
+    }
+
+    @Test fun `a failure shows in a red strip with a button to dismiss it`() {
+        var dismissed = 0
+        val s = state().copy(message = "保存失败，请重试")
+        compose.setContent { DailyProgressTheme { PlanDetailContent(s, PlanDetailActions(onMessageShown = { dismissed++ })) } }
+        val strip = compose.onNodeWithTag("detail-notice")
+        val b = strip.getBoundsInRoot()
+        assertFalse("提示条左上角还是方的", Px.same(LightAppColors.notice, compose.px(strip, dx = -((b.right - b.left) / 2 - 0.5.dp), dy = -((b.bottom - b.top) / 2 - 0.5.dp))))
+        assertColour(LightAppColors.notice, compose.px(strip, dy = 12.dp), "提示条")
+        assertColour(LightColors.error, textColorOf(compose.onNodeWithText("保存失败，请重试")), "提示条的字")
+        compose.onNodeWithText("知道了").performClick()
+        assertEquals(1, dismissed)
+    }
+
+    @Test fun `a missing plan says so in the middle of the page`() {
+        val s = PlanDetailUiState(data = null, loaded = true, confirm = null, sheet = null, message = null, deleted = false, today = d("2026-12-19"))
+        compose.setContent { DailyProgressTheme { PlanDetailContent(s, PlanDetailActions()) } }
+        val page = compose.onNodeWithTag("page-plan-detail").getBoundsInRoot()
+        assertTrue("“计划不存在”没有居中", abs((compose.onNodeWithText("计划不存在").getBoundsInRoot().midX - page.midX).value) < 1f)
+    }
+
+    @Test fun `today on the heatmap comes from the page, so the ring lands on the right day`() {
+        val s = state().copy(today = d("2026-12-15"))
+        compose.setContent { DailyProgressTheme { PlanDetailContent(s, PlanDetailActions()) } }
+        val ring = compose.onNodeWithTag("history-today").getUnclippedBoundsInRoot()
+        val cell = compose.onNodeWithTag("history-cell-2026-12-15").getUnclippedBoundsInRoot()
+        assertTrue("圈没有落在今天那一格上: $ring / $cell", ring.left <= cell.left && ring.right >= cell.right)
+        assertEquals(1, compose.onAllNodesWithTag("history-today").fetchSemanticsNodes().size)
+        compose.onNodeWithText("最近三个月的记录").assertIsDisplayed()
     }
 }

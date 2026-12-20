@@ -30,6 +30,7 @@ data class PlanDetailUiState(
     val sheet: ValueSheetState?,    // 点历史热力图的某一天
     val message: String?,           // 一次性的失败提示
     val deleted: Boolean,           // 已删除，界面据此返回
+    val today: LocalDate,           // 给热力图标今天
 )
 
 class PlanDetailViewModel(
@@ -40,18 +41,23 @@ class PlanDetailViewModel(
     private val clock: Clock,
 ) : ViewModel() {
     private val _today = MutableStateFlow(LocalDate.now(clock))
-    private val _uiState = MutableStateFlow(PlanDetailUiState(null, false, null, null, null, false))
+    private val _uiState = MutableStateFlow(PlanDetailUiState(null, false, null, null, null, false, LocalDate.now(clock)))
     val uiState: StateFlow<PlanDetailUiState> = _uiState
 
     init {
         viewModelScope.launch {
             observePlanDetail.observe(planId, _today).collect { data ->
-                _uiState.update { it.copy(data = data, loaded = true) }
+                _uiState.update { it.copy(data = data, loaded = true, today = _today.value) }
             }
         }
     }
 
-    fun refreshToday() { _today.value = LocalDate.now(clock) }
+    /** 过了零点（或页面回到前台）时重新算“今天”：界面上的“今天”（热力图上那一圈）也跟着换 */
+    fun refreshToday() {
+        val now = LocalDate.now(clock)
+        _today.value = now
+        _uiState.update { it.copy(today = now) }
+    }
 
     fun requestPause() {
         _uiState.update {

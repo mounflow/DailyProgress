@@ -141,10 +141,12 @@ class PlanDetailViewModelTest {
         val id = container.planRepository.create(count50.copy(endDate = d("2026-12-19")), d("2026-12-01"))
         val vm = container.planDetailViewModel(id); advanceUntilIdle()
         assertEquals(PlanStatus.ACTIVE, state(vm).data!!.status)
+        assertEquals(d("2026-12-19"), state(vm).today)
 
         clock.advance(Duration.ofHours(14))
         vm.refreshToday(); advanceUntilIdle()
         assertEquals(PlanStatus.ENDED, state(vm).data!!.status)
+        assertEquals(d("2026-12-20"), state(vm).today)
     }
 
     @Test fun `the detail page carries the stage goal`() = runTest(main.dispatcher) {

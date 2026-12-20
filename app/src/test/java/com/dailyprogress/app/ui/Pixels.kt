@@ -39,7 +39,17 @@ object Px {
 }
 
 /** 节点中心偏移 (dx, dy) 处的颜色。写法：`compose.px(节点, dx = 2.dp)` */
-fun ComposeTestRule.px(node: SemanticsNodeInteraction, dx: Dp = 0.dp, dy: Dp = 0.dp): Color = Px.at(density, node, dx, dy)
+fun ComposeTestRule.px(node: SemanticsNodeInteraction, dx: Dp = 0.dp, dy: Dp = 0.dp): Color {
+    val first = Px.at(density, node, dx, dy)
+    // 什么都没画的地方是测试窗口的底色。整套测试一起跑时偶尔会读到一片空白（2026-12-20 在 8 次里见过 1 次，
+    // 单跑那一个类从不出现）：等界面闲下来再读一次。真该是空白的地方再读还是空白，不影响断言
+    if (!Px.same(BLANK, first)) return first
+    waitForIdle()
+    return Px.at(density, node, dx, dy)
+}
+
+/** 测试窗口的底色（约 250/255）：页面没画到的地方就是它 */
+val BLANK: Color = Color(0.98f, 0.98f, 0.98f, 1f)
 
 /** 页面上离左上角 (x, y) 处的颜色。写法：`compose.pxAt(x, y)` */
 fun ComposeTestRule.pxAt(x: Dp, y: Dp): Color = Px.inRoot(density, onRoot(), x, y)
