@@ -179,6 +179,8 @@ object StatsCalculator {
         val totalDays = (ChronoUnit.DAYS.between(start, end) + 1).toInt().coerceAtLeast(1)
         val elapsedDays = (ChronoUnit.DAYS.between(start, minOf(today, end)) + 1).toInt().coerceIn(0, totalDays)
         val (sum, recordedDays) = stageSum(history, today)
+        // 今天还能不能记一笔：每周固定星期在不是应做日的那天不等记录；每周 N 次哪天都能记，和每天一样。见 StageGoal.pendingToday
+        val canRecordToday = config.scheduleType != ScheduleType.WEEKLY_DAYS || ScheduleRules.dueOn(config, today)
         return StageGoal(
             planId = history.plan.id,
             title = history.plan.title,
@@ -192,8 +194,7 @@ object StatsCalculator {
             elapsedDays = elapsedDays,
             recordedDays = recordedDays,
             status = history.plan.statusOn(today),
-            // 今天进行中、是应做日、还没记：见 StageGoal.pendingToday
-            pendingToday = ScheduleRules.isActive(history, today) && ScheduleRules.dueOn(config, today) && history.logs[today]?.value == null,
+            pendingToday = canRecordToday && ScheduleRules.isActive(history, today) && history.logs[today]?.value == null,
             deadlinePassed = today.isAfter(end),
         )
     }

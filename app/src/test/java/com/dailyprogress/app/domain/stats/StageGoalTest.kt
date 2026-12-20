@@ -136,4 +136,12 @@ class StageGoalTest {
         val lastDay = StatsCalculator.stageGoal(h, d("2026-12-19"))!!
         assertFalse(lastDay.deadlinePassed); assertFalse(lastDay.finished)
     }
+
+    @Test fun `a weekly-times plan waits for today's record like a daily one`() {
+        // 每周 N 次没有固定的应做日，哪天都能记：今天还没记就算等着记
+        val weekly = history(start to stage.copy(scheduleType = ScheduleType.WEEKLY_TIMES, timesPerWeek = 3), title = "俯卧撑", startDate = start)
+        val g = StatsCalculator.stageGoal(weekly, start)!!
+        assertTrue(g.pendingToday)
+        assertEquals(10000.0 / 365, g.neededPerDay!!, 1e-9)
+    }
 }

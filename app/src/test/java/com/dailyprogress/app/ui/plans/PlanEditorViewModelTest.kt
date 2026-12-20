@@ -165,6 +165,9 @@ class PlanEditorViewModelTest {
         assertNull(state(vm).totalHint)
         vm.onTotalTargetChange("-5")
         assertNull(state(vm).totalHint)                                   // 总量要是正数
+        vm.onTotalTargetChange("10000")
+        vm.onValueTypeChange(ValueType.NONE); assertNull(state(vm).totalHint)      // 仅打卡没有阶段总量
+        vm.onValueTypeChange(ValueType.COUNT); vm.onUnitChange("个")
         vm.onTotalTargetChange("10000"); vm.onEndDateChange(null)
         assertNull(state(vm).totalHint)
     }
