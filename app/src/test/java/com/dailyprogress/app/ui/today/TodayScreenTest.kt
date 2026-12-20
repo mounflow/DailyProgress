@@ -19,6 +19,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
@@ -223,7 +225,8 @@ class TodayScreenTest {
 
     @Test fun `stage goals sit above the list, and only when looking at today`() {
         compose.setContent { DailyProgressTheme { TodayContent(goalState(listOf(goal)), TodayActions()) } }
-        compose.onNodeWithText("阶段目标").assertIsDisplayed()
+        // 阶段目标卡片里也写着“阶段目标”：这里找的是清单上面那个标题，取第一个
+        compose.onAllNodesWithText("阶段目标").onFirst().assertIsDisplayed()
         compose.onNodeWithText("2350 / 10000 个").assertIsDisplayed()
         compose.onNodeWithTag("stage-goal-row").assertIsDisplayed()
         // 清单为空：空状态在目标行下面

@@ -73,7 +73,7 @@ fun StageGoalContent(state: StageGoalUiState, actions: StageGoalActions) {
                     Text("这个计划没有阶段目标", modifier = Modifier.padding(24.dp).align(Alignment.CenterHorizontally))
                 } else {
                     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp)) {
-                        StageGoalCard(goal, heading = "阶段目标")
+                        StageGoalCard(goal, heading = null)
                         Spacer(Modifier.height(16.dp))
                         Text("整个目标期的记录", style = MaterialTheme.typography.titleSmall)
                         Text(Formatting.goalRange(goal), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

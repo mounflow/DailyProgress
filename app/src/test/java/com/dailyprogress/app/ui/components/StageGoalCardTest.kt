@@ -22,11 +22,17 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.dailyprogress.app.domain.model.PlanStatus
 import com.dailyprogress.app.domain.model.ValueType
 import com.dailyprogress.app.domain.stats.StageGoal
 import com.dailyprogress.app.testutil.Fixtures.d
+import com.dailyprogress.app.ui.assertColour
+import com.dailyprogress.app.ui.px
+import com.dailyprogress.app.ui.textColorOf
 import com.dailyprogress.app.ui.theme.DailyProgressTheme
+import com.dailyprogress.app.ui.theme.LightAppColors
+import com.dailyprogress.app.ui.theme.LightColors
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -131,12 +137,39 @@ class StageGoalCardTest {
         tag("stage-pace").assertDoesNotExist()
     }
 
-    @Test fun `a card can take a heading in place of the plan title`() {
-        // 计划详情页的标题栏已经写着计划名
-        compose.setContent { DailyProgressTheme { StageGoalCard(goal, Modifier.padding(16.dp), heading = "阶段目标") } }
+    @Test fun `by default the card says it is a stage goal and names the plan`() {
+        show(goal)
+        text("阶段目标").assertIsDisplayed()
+        text("俯卧撑").assertIsDisplayed()
+    }
+
+    @Test fun `the card can drop the plan title when the title bar already shows it`() {
+        compose.setContent { DailyProgressTheme { StageGoalCard(goal, Modifier.padding(16.dp), heading = null) } }
         text("阶段目标").assertIsDisplayed()
         text("俯卧撑").assertDoesNotExist()
         text("23.5%").assertIsDisplayed()
+    }
+
+    @Test fun `the accumulated amount is big and the target small, in one piece of text`() {
+        show(goal)
+        val spans = layoutOf("2350 / 10000 个").layoutInput.text.spanStyles
+        assertEquals(2, spans.size)
+        assertEquals(28.sp, spans[0].item.fontSize)
+        assertEquals(14.sp, spans[1].item.fontSize)
+    }
+
+    @Test fun `the percentage sits in a tinted badge and the icon in a tinted tile`() {
+        show(goal)
+        // 百分比上面那一小条是胶囊自己的内边距
+        assertColour(LightAppColors.tint, compose.px(text("23.5%"), dy = -9.dp), "百分比胶囊")
+        assertColour(LightAppColors.tint, compose.px(tag("stage-tile"), dx = 15.dp), "图标底块")
+        assertColour(LightAppColors.onTint, textColorOf(text("23.5%")), "百分比的字")
+    }
+
+    @Test fun `the sentence about time sits in a grey chip`() {
+        show(goal)
+        assertColour(LightAppColors.chip, compose.px(tag("stage-time"), dy = -9.dp), "时间小标签")
+        assertColour(LightColors.onSurface, textColorOf(text("按时间应到 19% · 还剩 295 天")), "小标签里的字")
     }
 
     @Test

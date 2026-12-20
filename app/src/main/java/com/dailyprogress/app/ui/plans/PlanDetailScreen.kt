@@ -130,7 +130,7 @@ fun PlanDetailContent(state: PlanDetailUiState, actions: PlanDetailActions) {
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     // 有阶段目标时卡片放在最上面，先看离截止日期还有多远
-                    data.stage?.let { StageGoalCard(it, heading = "阶段目标", onClick = actions.onOpenGoal) }
+                    data.stage?.let { StageGoalCard(it, heading = null, onClick = actions.onOpenGoal) }
                     Text(data.scheduleSummary)
                     Text(data.targetSummary)
                     Text(data.weekProgress)
