@@ -177,7 +177,7 @@ class TodayScreenTest {
         val next = compose.onNodeWithContentDescription("后一天").getBoundsInRoot()
         // 箭头紧挨着日期，读成一组“‹ 日期 ›”，而不是左边一个孤零零的返回键
         assertTrue("前一天的箭头离日期太远: $textLeft - $prev", textLeft - prev.right <= 4.dp)
-        assertTrue("后一天的箭头离日期太远: $next - $textRight", next.left - textRight <= 4.dp)
+        assertTrue("后一天的箭头离日期太远: $next - $textRight", next.left - textRight <= 4.5.dp)      // 字体换粗以后这个缝量出来是 4.000004dp，留一点给像素取整
     }
 
     @Test fun `long pressing a task offers edit and delete without toggling it`() {

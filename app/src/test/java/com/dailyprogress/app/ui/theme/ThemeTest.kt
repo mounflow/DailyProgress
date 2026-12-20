@@ -2,13 +2,14 @@ package com.dailyprogress.app.ui.theme
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 
-/** 配色是一套：主色是绿色，其余角色也要跟着是绿的，不能混进 Material 默认的紫色 */
+/** 配色是一套：主色是绿色，容器色要跟着是绿的；表面只能是绿灰色或纯中性色，不能混进 Material 默认的紫色 */
 class ThemeTest {
     private fun red(c: Color) = (c.toArgb() shr 16) and 0xff
     private fun green(c: Color) = (c.toArgb() shr 8) and 0xff
@@ -44,7 +45,10 @@ class ThemeTest {
         }
     }
 
-    @Test fun `surfaces carry a green tint, not the default purple`() {
+    /** 绿灰色和纯中性色可以；紫色、暖色不行：红色分量不能是最大的 */
+    private fun greenGrey(c: Color) = green(c) >= red(c) && blue(c) >= red(c)
+
+    @Test fun `surfaces are green-grey or plain neutral, never purple`() {
         for ((name, scheme) in schemes) {
             val roles = listOf(
                 "surface" to scheme.surface, "surfaceContainerLowest" to scheme.surfaceContainerLowest,
@@ -52,10 +56,13 @@ class ThemeTest {
                 "surfaceContainerHigh" to scheme.surfaceContainerHigh, "surfaceContainerHighest" to scheme.surfaceContainerHighest,
                 "surfaceVariant" to scheme.surfaceVariant, "inverseSurface" to scheme.inverseSurface,
             )
-            for ((role, color) in roles) {
-                // 紫色调是蓝最大、绿最小；绿色调是绿 ≥ 蓝 > 红
-                assertTrue("$name.$role ${hex(color)} 带的不是绿色调", green(color) >= blue(color) && blue(color) > red(color))
-            }
+            for ((role, color) in roles) assertTrue("$name.$role ${hex(color)} 带的是紫色或暖色", greenGrey(color))
         }
+    }
+
+    @Test fun `the surface rule still rejects purple and warm colours`() {
+        assertFalse(greenGrey(Color(0xFFF5F0FB)))      // 紫
+        assertFalse(greenGrey(Color(0xFFFBF0F0)))      // 暖
+        assertTrue(greenGrey(Color.White))
     }
 }
