@@ -172,8 +172,16 @@ class PlanDetailScreenTest {
         assertTrue("卡片要在概览上面: $card / $summary", card.bottom <= summary.top)
         // 标题栏已经写着计划名，卡片不再重复一遍；原来 “阶段 x%” 那行文字去掉了
         compose.onAllNodesWithText("背单词").assertCountEquals(1)
-        compose.onAllNodesWithText("阶段", substring = true).assertCountEquals(1)
-        compose.onAllNodesWithText("阶段", substring = true)[0].assertTextEquals("阶段目标")
+        // 卡片能点以后在语义上合并成一点，要到没合并的那棵树里才找得到卡片里自己的文字
+        compose.onAllNodes(hasText("阶段", substring = true), useUnmergedTree = true).assertCountEquals(1)
+        compose.onAllNodes(hasText("阶段", substring = true), useUnmergedTree = true)[0].assertTextEquals("阶段目标")
         compose.onNodeWithText("本周 已记 1/6").assertIsDisplayed()
+    }
+    @Test fun `tapping the goal card opens the goal page`() {
+        var opened = 0
+        val g = StageGoal(1, "背单词", ValueType.COUNT, "个", 2350.0, 10000.0, d("2026-01-01"), d("2026-12-31"), 365, 70, 50, PlanStatus.ACTIVE)
+        compose.setContent { DailyProgressTheme { PlanDetailContent(state().copy(data = data(PlanStatus.ACTIVE).copy(stage = g)), PlanDetailActions(onOpenGoal = { opened++ })) } }
+        compose.onNodeWithTag("stage-card").performClick()
+        assertEquals(1, opened)
     }
 }

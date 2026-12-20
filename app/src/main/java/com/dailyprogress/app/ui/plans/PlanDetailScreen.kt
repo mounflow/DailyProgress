@@ -49,6 +49,7 @@ data class PlanDetailActions(
     val onResume: () -> Unit = {},
     val onEnd: () -> Unit = {},
     val onDelete: () -> Unit = {},
+    val onOpenGoal: () -> Unit = {},          // 点阶段目标卡片：进阶段目标页
     val onConfirm: () -> Unit = {},
     val onDismissConfirm: () -> Unit = {},
     val onMessageShown: () -> Unit = {},
@@ -67,6 +68,7 @@ fun PlanDetailScreen(
     onEdit: () -> Unit,
     onBack: () -> Unit,
     onDeleted: () -> Unit,
+    onOpenGoal: () -> Unit,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     LifecycleResumeEffect(Unit) {
@@ -85,6 +87,7 @@ fun PlanDetailScreen(
             onResume = viewModel::resume,
             onEnd = viewModel::requestEnd,
             onDelete = viewModel::requestDelete,
+            onOpenGoal = onOpenGoal,
             onConfirm = viewModel::confirm,
             onDismissConfirm = viewModel::dismissConfirm,
             onMessageShown = viewModel::messageShown,
@@ -127,7 +130,7 @@ fun PlanDetailContent(state: PlanDetailUiState, actions: PlanDetailActions) {
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     // 有阶段目标时卡片放在最上面，先看离截止日期还有多远
-                    data.stage?.let { StageGoalCard(it, heading = "阶段目标") }
+                    data.stage?.let { StageGoalCard(it, heading = "阶段目标", onClick = actions.onOpenGoal) }
                     Text(data.scheduleSummary)
                     Text(data.targetSummary)
                     Text(data.weekProgress)

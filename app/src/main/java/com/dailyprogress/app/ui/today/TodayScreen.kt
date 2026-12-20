@@ -67,6 +67,7 @@ data class TodayActions(
     val onOpenSettings: () -> Unit = {},
     val onAddTask: () -> Unit = {},
     val onNewPlan: () -> Unit = {},
+    val onOpenGoal: (Long) -> Unit = {},         // 点阶段目标卡片：进阶段目标页
     val onItemClick: (TodayItem) -> Unit = {},
     val onEditTask: (TodayItem) -> Unit = {},          // 长按任务
     val onWeeklyClick: (WeeklyItem) -> Unit = {},
@@ -86,7 +87,7 @@ data class TodayActions(
 )
 
 @Composable
-fun TodayScreen(viewModel: TodayViewModel, onOpenSettings: () -> Unit, onNewPlan: () -> Unit) {
+fun TodayScreen(viewModel: TodayViewModel, onOpenSettings: () -> Unit, onNewPlan: () -> Unit, onOpenGoal: (Long) -> Unit) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     LifecycleResumeEffect(Unit) {
         viewModel.refreshToday()
@@ -101,6 +102,7 @@ fun TodayScreen(viewModel: TodayViewModel, onOpenSettings: () -> Unit, onNewPlan
             onOpenSettings = onOpenSettings,
             onAddTask = viewModel::openAddTask,
             onNewPlan = onNewPlan,
+            onOpenGoal = onOpenGoal,
             onItemClick = viewModel::onItemClick,
             onEditTask = viewModel::openEditTask,
             onWeeklyClick = viewModel::onWeeklyClick,
@@ -163,7 +165,7 @@ fun TodayContent(state: TodayUiState, actions: TodayActions) {
             if (!state.isToday) {
                 TextButton(onClick = actions.onGoToToday, modifier = Modifier.testTag("back-to-today")) { Text("回到今天") }
             }
-            if (state.isToday && state.stageGoals.isNotEmpty()) StageGoalRow(state.stageGoals)
+            if (state.isToday && state.stageGoals.isNotEmpty()) StageGoalRow(state.stageGoals, actions.onOpenGoal)
             val empty = state.items.isEmpty() && state.weeklyGoals.isEmpty()
             if (empty) {
                 EmptyState("这一天没有要做的事。", "新建计划", actions.onNewPlan, Modifier.weight(1f))
@@ -218,14 +220,14 @@ fun TodayContent(state: TodayUiState, actions: TodayActions) {
 
 /** “阶段目标”和一排横向滑动的目标卡片。放在清单外面，清单滚动时它不动 */
 @Composable
-private fun StageGoalRow(goals: List<StageGoal>) {
+private fun StageGoalRow(goals: List<StageGoal>, onOpenGoal: (Long) -> Unit) {
     Column(Modifier.fillMaxWidth().testTag("stage-goal-row")) {
         Text("阶段目标", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             // 只有一张时占满宽度（左右各留 16dp）；多张时每张窄 56dp，下一张露出一角
             val cardWidth = maxWidth - 32.dp - if (goals.size > 1) 56.dp else 0.dp
             LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                items(goals, key = { it.planId }) { goal -> StageGoalCard(goal, Modifier.width(cardWidth)) }
+                items(goals, key = { it.planId }) { goal -> StageGoalCard(goal, Modifier.width(cardWidth), onClick = { onOpenGoal(goal.planId) }) }
             }
         }
         Spacer(Modifier.height(4.dp))

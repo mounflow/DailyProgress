@@ -6,11 +6,17 @@ import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import com.dailyprogress.app.DailyProgressApp
+import com.dailyprogress.app.domain.model.PlanInput
+import com.dailyprogress.app.domain.model.ScheduleType
+import com.dailyprogress.app.domain.model.ValueType
+import kotlinx.coroutines.runBlocking
 import com.dailyprogress.app.MainActivity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -20,6 +26,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import java.time.LocalDate
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -76,5 +83,27 @@ class AppShellTest {
         val tabs = compose.onNodeWithTag("tab-today").getBoundsInRoot()
         assertEquals("页面贴着底部标签栏", tabs.top, page.bottom)
         assertEquals("页面内部不再多留一条导航栏的高度", page.bottom, compose.onNodeWithTag("today-body").getBoundsInRoot().bottom)
+    }
+    @Test fun `a goal card opens the stage goal page, from the today page and from the plan detail`() {
+        val container = (compose.activity.application as DailyProgressApp).container
+        val today = LocalDate.now()
+        val id = runBlocking {
+            container.planRepository.create(
+                PlanInput("Pushup", ScheduleType.DAILY, valueType = ValueType.COUNT, unit = "pcs", targetValue = 30.0, endDate = today.plusYears(1), totalTarget = 10000.0), today,
+            )
+        }
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("stage-card").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("stage-card").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("goal-grid").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("page-stage-goal").assertIsDisplayed()
+        compose.onNodeWithTag("tab-plans").assertDoesNotExist()              // 这一页没有底部标签栏，和计划详情页一样
+        compose.onNodeWithContentDescription("返回").performClick()
+        compose.onNodeWithTag("page-today").assertIsDisplayed()
+
+        compose.onNodeWithTag("tab-plans").performClick()
+        compose.onNodeWithTag("plan-row-$id").performClick()
+        compose.onNodeWithTag("page-plan-detail").assertIsDisplayed()
+        compose.onNodeWithTag("stage-card").performClick()
+        compose.onNodeWithTag("page-stage-goal").assertIsDisplayed()
     }
 }

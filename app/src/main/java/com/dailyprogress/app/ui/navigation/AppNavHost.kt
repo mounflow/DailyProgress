@@ -37,6 +37,8 @@ import com.dailyprogress.app.ui.plans.PlanEditorScreen
 import com.dailyprogress.app.ui.plans.PlanEditorViewModel
 import com.dailyprogress.app.ui.plans.PlanListScreen
 import com.dailyprogress.app.ui.plans.PlanListViewModel
+import com.dailyprogress.app.ui.plans.StageGoalScreen
+import com.dailyprogress.app.ui.plans.StageGoalViewModel
 import com.dailyprogress.app.ui.today.TodayScreen
 import com.dailyprogress.app.ui.today.TodayViewModel
 
@@ -89,6 +91,7 @@ fun AppNavHost(navController: NavHostController, container: AppContainer, modifi
                 viewModel = vm,
                 onOpenSettings = { navController.navigate(Routes.SETTINGS) },
                 onNewPlan = { navController.navigate(Routes.PLAN_NEW) },
+                onOpenGoal = { navController.navigate(Routes.planGoal(it)) },
             )
         }
         composable(Routes.PLANS) {
@@ -123,7 +126,16 @@ fun AppNavHost(navController: NavHostController, container: AppContainer, modifi
                 onEdit = { navController.navigate(Routes.planEdit(planId)) },
                 onBack = { navController.popBackStack() },
                 onDeleted = { navController.popBackStack() },
+                onOpenGoal = { navController.navigate(Routes.planGoal(planId)) },
             )
+        }
+        composable(
+            Routes.PLAN_GOAL,
+            arguments = listOf(navArgument("planId") { type = NavType.LongType }),
+        ) { entry ->
+            val planId = requireNotNull(entry.arguments).getLong("planId")
+            val vm: StageGoalViewModel = viewModel(factory = viewModelFactory { initializer { container.stageGoalViewModel(planId) } })
+            StageGoalScreen(vm, onBack = { navController.popBackStack() })
         }
         composable(Routes.STATS) {
             val vm: StatsViewModel = viewModel(factory = viewModelFactory { initializer { container.statsViewModel() } })

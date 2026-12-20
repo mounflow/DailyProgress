@@ -11,6 +11,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Dp
@@ -255,6 +256,20 @@ class TodayScreenTest {
         cards[1].performScrollTo()                                            // 整排能横向滑动
         assertEquals(323f, width(cards[1]), 1f)
         compose.onNodeWithText("背单词").assertIsDisplayed()
+    }
+
+    @Test fun `tapping a goal card opens that goal`() {
+        val opened = mutableListOf<Long>()
+        val second = goal.copy(planId = 2, title = "背单词")
+        compose.setContent { DailyProgressTheme { TodayContent(goalState(listOf(goal, second)), TodayActions(onOpenGoal = { opened += it })) } }
+        // 两张卡片各有一个箭头；第二张在屏幕外，只露出左边一角
+        val chevrons = compose.onAllNodesWithContentDescription("查看整个目标期的记录")
+        assertEquals(2, chevrons.fetchSemanticsNodes().size)
+        chevrons[0].assertIsDisplayed()
+        compose.onAllNodesWithTag("stage-card")[0].performClick()
+        assertEquals(listOf(1L), opened)
+        compose.onAllNodesWithTag("stage-card")[1].performClick()
+        assertEquals(listOf(1L, 2L), opened)
     }
 
     @Test fun `the goal row stays put while the list scrolls`() {
