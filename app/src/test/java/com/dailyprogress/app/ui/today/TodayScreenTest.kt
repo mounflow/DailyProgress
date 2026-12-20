@@ -1,6 +1,5 @@
 package com.dailyprogress.app.ui.today
 
-import androidx.compose.ui.test.performScrollToNode
 import com.dailyprogress.app.domain.stats.StageGoal
 import com.dailyprogress.app.domain.model.PlanStatus
 import androidx.compose.ui.test.performScrollTo
@@ -13,14 +12,16 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
@@ -32,7 +33,13 @@ import com.dailyprogress.app.domain.stats.ItemState
 import com.dailyprogress.app.testutil.Fixtures.d
 import com.dailyprogress.app.ui.components.ValueSheetContent
 import com.dailyprogress.app.ui.components.ValueSheetState
+import com.dailyprogress.app.ui.assertColour
+import com.dailyprogress.app.ui.px
+import com.dailyprogress.app.ui.textColorOf
+import com.dailyprogress.app.ui.textLayoutOf
 import com.dailyprogress.app.ui.theme.DailyProgressTheme
+import com.dailyprogress.app.ui.theme.LightAppColors
+import com.dailyprogress.app.ui.theme.LightColors
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -58,14 +65,16 @@ class TodayScreenTest {
 
     @Test fun `items and weekly goals are shown with their states`() {
         val s = state(listOf(item("背单词", ItemState.PARTIAL, "30/50 个"), item("早起", ItemState.DONE, refId = 2)),
-            listOf(WeeklyItem(3, "健身", "本周 2/3", "今天已记", ItemState.DONE)))
+            listOf(WeeklyItem(3, "健身", "本周 2/3", "今天已记", ItemState.DONE, doneThisWeek = 2, quota = 3)))
         compose.setContent { DailyProgressTheme { TodayContent(s, TodayActions()) } }
-        compose.onNodeWithText("今天 · 12月19日 周六").assertIsDisplayed()
+        compose.onNodeWithText("今天").assertIsDisplayed()
+        compose.onNodeWithText("12月19日 周六").assertIsDisplayed()
         compose.onNodeWithText("1/2 已完成").assertIsDisplayed()
         compose.onNodeWithText("背单词").assertIsDisplayed()
         compose.onNodeWithText("30/50 个").assertIsDisplayed()
         compose.onNodeWithText("本周目标").assertIsDisplayed()
-        compose.onNodeWithText("本周 2/3").assertIsDisplayed()
+        compose.onNodeWithText("本周").assertIsDisplayed()
+        compose.onNodeWithText("2/3").assertIsDisplayed()
         compose.onNodeWithText("今天已记").assertIsDisplayed()
     }
 
@@ -125,22 +134,22 @@ class TodayScreenTest {
         compose.onNodeWithTag("value-clear").assertDoesNotExist()
     }
 
+    @Test fun `another day shows the date and the weekday`() {
+        val s = state(emptyList()).copy(date = day.minusDays(1), dayTitle = "12月18日 周五", isToday = false)
+        compose.setContent { DailyProgressTheme { TodayContent(s, TodayActions()) } }
+        compose.onNodeWithText("12月18日").assertIsDisplayed()
+        compose.onNodeWithText("周五").assertIsDisplayed()
+        compose.onNodeWithTag("back-to-today").assertIsDisplayed()
+    }
+
     @Test
     @Config(qualifiers = "w360dp-h891dp-xxhdpi")
-    fun `the date title fits between the arrows on a narrow screen`() {
-        val title = "今天 · 12月20日 周日"
-        val s = state(emptyList()).copy(dayTitle = title)
+    fun `on a narrow screen the date line stays whole and clear of the buttons`() {
+        val s = state(emptyList()).copy(dayTitle = "今天 · 12月20日 周日")
         compose.setContent { DailyProgressTheme { TodayContent(s, TodayActions()) } }
-        val text = compose.onNodeWithText(title)
-        val t = text.getBoundsInRoot()
-        val back = compose.onNodeWithContentDescription("前一天").getBoundsInRoot()
-        val next = compose.onNodeWithContentDescription("后一天").getBoundsInRoot()
-        val button = 40.dp                                   // IconButton 的布局尺寸是 40dp（触摸区 48dp）
-        assertTrue("上一个箭头被挤小了: ${back.right - back.left}", back.right - back.left >= button - 0.5.dp)
-        assertTrue("下一个箭头被挤小了: ${next.right - next.left}", next.right - next.left >= button - 0.5.dp)
-        assertTrue("标题压到了上一个箭头", t.left >= back.right)
-        assertTrue("标题压到了下一个箭头", t.right <= next.left)
-        assertTrue("标题被截断", fitsOnOneLine(compose.onNode(hasText(title), useUnmergedTree = true)))
+        val date = compose.onNodeWithText("12月20日 周日")
+        assertTrue("日期被截断", fitsOnOneLine(compose.onNode(hasText("12月20日 周日"), useUnmergedTree = true)))
+        assertTrue("日期压到了右边的按钮", date.getBoundsInRoot().right <= compose.onNodeWithContentDescription("设置").getBoundsInRoot().left)
     }
 
     @Test
@@ -167,19 +176,15 @@ class TodayScreenTest {
         return layout.lineCount == 1 && !layout.isLineEllipsized(0) && layout.getLineRight(0) <= layout.size.width + 1f
     }
 
-    @Test fun `the date title and its arrows sit together in the middle of the top bar`() {
+    @Test fun `the arrows sit beside the date and each has a 48dp touch area`() {
         compose.setContent { DailyProgressTheme { TodayContent(state(emptyList()), TodayActions()) } }
-        val results = mutableListOf<TextLayoutResult>()
-        compose.onNodeWithText("今天 · 12月19日 周六").performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(results) }
-        val node = compose.onNodeWithText("今天 · 12月19日 周六").getBoundsInRoot()
-        val density = compose.density
-        val textLeft = node.left + with(density) { results.single().getLineLeft(0).toDp() }
-        val textRight = node.left + with(density) { results.single().getLineRight(0).toDp() }
+        val date = compose.onNodeWithText("12月19日 周六").getBoundsInRoot()
         val prev = compose.onNodeWithContentDescription("前一天").getBoundsInRoot()
         val next = compose.onNodeWithContentDescription("后一天").getBoundsInRoot()
-        // 箭头紧挨着日期，读成一组“‹ 日期 ›”，而不是左边一个孤零零的返回键
-        assertTrue("前一天的箭头离日期太远: $textLeft - $prev", textLeft - prev.right <= 4.dp)
-        assertTrue("后一天的箭头离日期太远: $next - $textRight", next.left - textRight <= 4.5.dp)      // 字体换粗以后这个缝量出来是 4.000004dp，留一点给像素取整
+        // 图标 16dp、离日期 4dp；触摸区 48dp 居中在图标上，所以两边各伸进日期 12dp
+        assertEquals(12f, (prev.right - date.left).value, 0.5f)
+        assertEquals(12f, (date.right - next.left).value, 0.5f)
+        for (arrow in listOf(prev, next)) assertTrue("触摸区不到 48dp: $arrow", arrow.right - arrow.left >= 48.dp - 0.5.dp && arrow.bottom - arrow.top >= 48.dp - 0.5.dp)
     }
 
     @Test fun `long pressing a task offers edit and delete without toggling it`() {
@@ -223,10 +228,109 @@ class TodayScreenTest {
     )
     private fun width(node: SemanticsNodeInteraction) = node.getBoundsInRoot().let { it.right - it.left }.value
 
+    private fun halfWidth(n: SemanticsNodeInteraction) = n.getBoundsInRoot().let { (it.right - it.left) / 2 }
+
+    @Test fun `the arrows can be tapped well outside their little icons`() {
+        var prev = 0
+        var next = 0
+        compose.setContent { DailyProgressTheme { TodayContent(state(emptyList()), TodayActions(onPreviousDay = { prev++ }, onNextDay = { next++ })) } }
+        // 图标只占中间 16dp；点在触摸区靠外的位置
+        compose.onNodeWithContentDescription("前一天").performTouchInput { click(Offset(6.dp.toPx(), centerY)) }
+        compose.onNodeWithContentDescription("后一天").performTouchInput { click(Offset(width - 6.dp.toPx(), centerY)) }
+        compose.waitForIdle()
+        assertEquals(1, prev)
+        assertEquals(1, next)
+    }
+
+    @Test fun `a finished item fades, and what is still open today is picked out in warm colour`() {
+        val s = state(listOf(item("背单词", ItemState.DONE, "50/50 个"), item("跑步", ItemState.MISSED, refId = 2), item("阅读", ItemState.PARTIAL, "20/50 个", refId = 3)))
+        compose.setContent { DailyProgressTheme { TodayContent(s, TodayActions()) } }
+        val done = compose.onNodeWithTag("item-plan-1")
+        val missed = compose.onNodeWithTag("item-plan-2")
+        val partial = compose.onNodeWithTag("item-plan-3")
+        val edge = 6.dp                                       // 行的左边缘往里一点：圆圈和字都在它右边
+        assertColour(LightAppColors.rowDone, compose.px(done, dx = -(halfWidth(done) - edge)), "做完的行")
+        assertColour(LightAppColors.attention, compose.px(missed, dx = -(halfWidth(missed) - edge)), "今天没做的行")
+        assertColour(LightAppColors.attention, compose.px(partial, dx = -(halfWidth(partial) - edge)), "今天没做完的行")
+        val faded = compose.onNodeWithText("背单词", useUnmergedTree = true)
+        assertColour(LightColors.onSurfaceVariant, textColorOf(faded), "做完的名字")
+        assertEquals(FontWeight.W500, textLayoutOf(faded).layoutInput.style.fontWeight)
+        assertColour(LightColors.onSurface, textColorOf(compose.onNodeWithText("跑步", useUnmergedTree = true)), "没做完的名字")
+        assertColour(LightAppColors.onAttention, textColorOf(compose.onNodeWithText("20/50 个", useUnmergedTree = true)), "没做完的数值")
+    }
+
+    @Test fun `on other days nothing is picked out in warm colour`() {
+        val s = state(listOf(item("跑步", ItemState.MISSED))).copy(date = day.minusDays(1), dayTitle = "12月18日 周五", isToday = false)
+        compose.setContent { DailyProgressTheme { TodayContent(s, TodayActions()) } }
+        val row = compose.onNodeWithTag("item-plan-1")
+        assertColour(LightAppColors.card, compose.px(row, dx = -(halfWidth(row) - 6.dp)), "过去那天的行")
+    }
+
+    @Test fun `a very long name is cut short while its value stays whole`() {
+        val long = "每天坚持背单词积累词汇量争取通过考试的一个很长很长的计划名称"
+        compose.setContent { DailyProgressTheme { TodayContent(state(listOf(item(long, ItemState.PARTIAL, "30/50 个"))), TodayActions()) } }
+        val name = textLayoutOf(compose.onNodeWithText(long, useUnmergedTree = true))
+        assertEquals(1, name.lineCount)
+        assertTrue(name.isLineEllipsized(0))
+        assertTrue(fitsOnOneLine(compose.onNode(hasText("30/50 个"), useUnmergedTree = true)))
+    }
+
+    @Test fun `the list header carries a ring with the share of items done`() {
+        val s = state(listOf(item("背单词", ItemState.DONE), item("跑步", ItemState.MISSED, refId = 2))).copy(done = 1, due = 2)
+        compose.setContent { DailyProgressTheme { TodayContent(s, TodayActions()) } }
+        compose.onNodeWithText("1/2 已完成").assertIsDisplayed()
+        compose.onNodeWithText("50%").assertIsDisplayed()
+        compose.onNodeWithTag("today-ring").assertContentDescriptionEquals("完成 50%")
+    }
+
+    @Test fun `there is no ring or header when nothing is due`() {
+        compose.setContent { DailyProgressTheme { TodayContent(state(emptyList()), TodayActions()) } }
+        compose.onNodeWithTag("today-ring").assertDoesNotExist()
+        compose.onNodeWithText("1/2 已完成").assertDoesNotExist()
+    }
+
+    @Test fun `weekly goals show this week's count on the right and today's record under the name`() {
+        val weekly = listOf(
+            WeeklyItem(3, "健身", "本周 1/3", "今天 20 分钟", ItemState.PARTIAL, doneThisWeek = 1, quota = 3),
+            WeeklyItem(4, "写作", "本周 2/2 · 已达成", "今天已记", ItemState.DONE, doneThisWeek = 2, quota = 2),
+        )
+        compose.setContent { DailyProgressTheme { TodayContent(state(emptyList(), weekly), TodayActions()) } }
+        compose.onNodeWithText("本周目标").assertIsDisplayed()
+        compose.onNodeWithText("本周").assertIsDisplayed()
+        compose.onNodeWithText("1/3").assertIsDisplayed()
+        compose.onNodeWithText("今天 20 分钟").assertIsDisplayed()
+        compose.onNodeWithText("本周 · 已达成").assertIsDisplayed()
+        assertColour(LightAppColors.onTint, textColorOf(compose.onNodeWithText("2/2", useUnmergedTree = true)), "已达成的数")
+        assertColour(LightColors.primary, textColorOf(compose.onNodeWithText("今天 20 分钟", useUnmergedTree = true)), "今天的小字")
+        val title = compose.onNodeWithText("本周目标").getBoundsInRoot()
+        assertTrue("小标题要在那一组行的上面", title.bottom <= compose.onNodeWithTag("item-weekly-3").getBoundsInRoot().top)
+    }
+
+    @Test fun `the undo bar takes its own row under the list and covers nothing`() {
+        val items = (1..4).map { item("事项 $it", ItemState.MISSED, refId = it.toLong()) }
+        val s = state(items).copy(undoTask = com.dailyprogress.app.domain.model.Task(5, "取快递", day, null, day.atStartOfDay(java.time.ZoneOffset.UTC).toInstant(), 0))
+        compose.setContent { DailyProgressTheme { TodayContent(s, TodayActions()) } }
+        val bar = compose.onNodeWithTag("undo-bar").getBoundsInRoot()
+        assertTrue("撤销条盖住了最后一行: $bar", bar.top >= compose.onNodeWithText("事项 4").getBoundsInRoot().bottom)
+        assertColour(LightColors.inverseSurface, compose.px(compose.onNodeWithTag("undo-bar"), dx = 8.dp), "撤销条")
+    }
+
+    @Test
+    @Config(qualifiers = "w640dp-h360dp-xxhdpi")
+    fun `on a short screen the goal cards scroll away with the list and nothing is hidden`() {
+        val items = (1..30).map { item("事项 $it", ItemState.MISSED, refId = it.toLong()) }
+        val s = goalState(listOf(goal)).copy(items = items, summary = "0/30 已完成")
+        compose.setContent { DailyProgressTheme { TodayContent(s, TodayActions()) } }
+        val before = compose.onNodeWithTag("stage-goal-row").getBoundsInRoot()
+        compose.onNodeWithText("事项 30").performScrollTo().assertIsDisplayed()
+        val after = compose.onNodeWithTag("stage-goal-row").getBoundsInRoot()
+        assertTrue("目标卡片没有跟着清单滚动: $before -> $after", after.bottom <= before.bottom - 100.dp)
+        assertTrue("最后一行被页面底边挡住了", compose.onNodeWithText("事项 30").getBoundsInRoot().bottom <= compose.onNodeWithTag("today-body").getBoundsInRoot().bottom)
+    }
+
     @Test fun `stage goals sit above the list, and only when looking at today`() {
         compose.setContent { DailyProgressTheme { TodayContent(goalState(listOf(goal)), TodayActions()) } }
-        // 阶段目标卡片里也写着“阶段目标”：这里找的是清单上面那个标题，取第一个
-        compose.onAllNodesWithText("阶段目标").onFirst().assertIsDisplayed()
+        compose.onNodeWithText("阶段目标").assertIsDisplayed()             // 卡片里的那一个（外面那行标题去掉了）
         compose.onNodeWithText("2350 / 10000 个").assertIsDisplayed()
         compose.onNodeWithTag("stage-goal-row").assertIsDisplayed()
         // 清单为空：空状态在目标行下面
@@ -280,7 +384,7 @@ class TodayScreenTest {
         val s = goalState(listOf(goal)).copy(items = items, summary = "0/30 已完成")
         compose.setContent { DailyProgressTheme { TodayContent(s, TodayActions()) } }
         val before = compose.onNodeWithTag("stage-goal-row").getBoundsInRoot()
-        compose.onNodeWithTag("today-list").performScrollToNode(hasText("事项 30"))
+        compose.onNodeWithText("事项 30").performScrollTo()
         compose.onNodeWithText("事项 30").assertIsDisplayed()
         compose.onNodeWithTag("stage-goal-row").assertIsDisplayed()
         val after = compose.onNodeWithTag("stage-goal-row").getBoundsInRoot()

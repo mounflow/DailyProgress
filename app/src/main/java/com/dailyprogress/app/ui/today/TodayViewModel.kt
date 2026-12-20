@@ -43,6 +43,8 @@ data class WeeklyItem(
     val progressText: String,      // “本周 2/3”；达到后 “本周 3/3 · 已达成”
     val todayText: String?,        // 这一天有记录时：“今天已记”（仅打卡）、“今天 30/50 个”（有目标）、“今天 10 个”（无目标）；没有记录为 null
     val state: ItemState?,         // 仅打卡且有记录是 DONE；有目标：记录值达到目标 DONE，否则 PARTIAL；无目标且有记录 DONE；没有记录 null
+    val doneThisWeek: Int = 0,     // 本周已经做了几次；行右边“本周 / N/M”用
+    val quota: Int = 0,            // 一周要做的次数
 )
 
 data class TodayUiState(
@@ -53,6 +55,8 @@ data class TodayUiState(
     val items: List<TodayItem>, val weeklyGoals: List<WeeklyItem>,
     val sheet: ValueSheetState?, val taskForm: TaskFormState?, val undoTask: Task?,
     val stageGoals: List<StageGoal> = emptyList(),   // 只在看今天时有内容；见 DayData.stageGoals
+    val done: Int = 0,             // 当日清单的 done/due（和 summary 是同一对数），清单表头的进度环用
+    val due: Int = 0,
 )
 
 private data class Overlay(
@@ -247,7 +251,7 @@ class TodayViewModel(
         val stageGoals = if (date == today) data.stageGoals else emptyList()
         val weekly = data.stats.weeklyGoals.map { it.toWeeklyItem() }
         val summary = if (items.isEmpty()) "" else "${data.stats.done}/${data.stats.due} 已完成"
-        return base.copy(summary = summary, items = items, weeklyGoals = weekly, stageGoals = stageGoals)
+        return base.copy(summary = summary, items = items, weeklyGoals = weekly, stageGoals = stageGoals, done = data.stats.done, due = data.stats.due)
     }
 }
 
@@ -289,5 +293,5 @@ private fun WeeklyGoal.toWeeklyItem(): WeeklyItem {
         targetValue != null -> if (todayValue != null && todayValue >= targetValue) ItemState.DONE else ItemState.PARTIAL
         else -> ItemState.DONE
     }
-    return WeeklyItem(planId, title, progressText, todayText, state)
+    return WeeklyItem(planId, title, progressText, todayText, state, doneThisWeek, quota)
 }

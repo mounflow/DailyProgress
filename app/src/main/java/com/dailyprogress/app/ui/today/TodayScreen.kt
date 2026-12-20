@@ -2,63 +2,77 @@ package com.dailyprogress.app.ui.today
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.text.BasicText
-import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dailyprogress.app.domain.model.Task
 import com.dailyprogress.app.domain.stats.ItemKind
 import com.dailyprogress.app.domain.stats.ItemState
 import com.dailyprogress.app.domain.stats.StageGoal
-import com.dailyprogress.app.ui.components.CircleCheck
+import com.dailyprogress.app.ui.components.AppCard
 import com.dailyprogress.app.ui.components.EmptyState
+import com.dailyprogress.app.ui.components.ListRow
+import com.dailyprogress.app.ui.components.PillButton
+import com.dailyprogress.app.ui.components.ProgressRing
+import com.dailyprogress.app.ui.components.RoundIconButton
+import com.dailyprogress.app.ui.components.RowTone
+import com.dailyprogress.app.ui.components.RowValue
+import com.dailyprogress.app.ui.components.SectionTitle
+import com.dailyprogress.app.ui.components.StackedValue
 import com.dailyprogress.app.ui.components.StageGoalCard
 import com.dailyprogress.app.ui.components.ValueSheet
+import com.dailyprogress.app.ui.theme.Dimens
 import java.time.LocalDate
+import kotlin.math.roundToInt
 
 data class TodayActions(
     val onPreviousDay: () -> Unit = {},
@@ -123,76 +137,23 @@ fun TodayScreen(viewModel: TodayViewModel, onOpenSettings: () -> Unit, onNewPlan
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TodayContent(state: TodayUiState, actions: TodayActions) {
     Scaffold(
         modifier = Modifier.testTag("page-today"),
-        topBar = {
-            TopAppBar(
-                title = {
-                    // “‹ 日期 ›”贴成一组、放在正中；标题最宽到两侧箭头以外，窄屏上字号逐步缩小，放不下才省略
-                    BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                        val titleMaxWidth = maxWidth - 96.dp          // 两侧箭头各 48dp
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            IconButton(onClick = actions.onPreviousDay) {
-                                Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "前一天")
-                            }
-                            val titleStyle = MaterialTheme.typography.titleLarge
-                            BasicText(
-                                text = state.dayTitle,
-                                style = titleStyle.copy(color = MaterialTheme.colorScheme.onSurface, textAlign = TextAlign.Center),
-                                autoSize = TextAutoSize.StepBased(minFontSize = 14.sp, maxFontSize = titleStyle.fontSize),
-                                maxLines = 1,
-                                softWrap = false,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.widthIn(max = titleMaxWidth),
-                            )
-                            IconButton(onClick = actions.onNextDay) {
-                                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "后一天")
-                            }
-                        }
-                    }
-                },
-                actions = {
-                    IconButton(onClick = actions.onAddTask) { Icon(Icons.Filled.Add, contentDescription = "添加临时任务") }
-                    IconButton(onClick = actions.onOpenSettings) { Icon(Icons.Filled.Settings, contentDescription = "设置") }
-                },
-            )
-        },
+        topBar = { TodayTopBar(state, actions) },
     ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding).testTag("today-body")) {
-            if (!state.isToday) {
-                TextButton(onClick = actions.onGoToToday, modifier = Modifier.testTag("back-to-today")) { Text("回到今天") }
-            }
-            if (state.isToday && state.stageGoals.isNotEmpty()) StageGoalRow(state.stageGoals, actions.onOpenGoal)
-            val empty = state.items.isEmpty() && state.weeklyGoals.isEmpty()
-            if (empty) {
-                EmptyState("这一天没有要做的事。", "新建计划", actions.onNewPlan, Modifier.weight(1f))
-            } else {
-                LazyColumn(Modifier.fillMaxWidth().weight(1f).testTag("today-list")) {
-                    if (state.summary.isNotEmpty()) {
-                        item { Text(state.summary, modifier = Modifier.testTag("today-summary").padding(horizontal = 16.dp, vertical = 8.dp)) }
-                    }
-                    items(state.items, key = { "item-${it.kind.name.lowercase()}-${it.refId}" }) { item ->
-                        TodayItemRow(
-                            item = item,
-                            enabled = !state.isFuture,
-                            onClick = actions.onItemClick,
-                            onEdit = actions.onEditTask,
-                            onDelete = actions.onDeleteTask,
-                        )
-                    }
-                    if (state.weeklyGoals.isNotEmpty()) {
-                        item { Text("本周目标", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) }
-                        items(state.weeklyGoals, key = { "weekly-${it.planId}" }) { goal ->
-                            WeeklyGoalRow(goal, enabled = !state.isFuture, onClick = actions.onWeeklyClick)
-                        }
-                    }
+        // 屏幕矮的时候（横屏，或可用高度不到 480dp）阶段目标卡片并进清单，跟着一起滚动，保证没有内容被底部标签栏挡住
+        BoxWithConstraints(Modifier.fillMaxSize().padding(padding).testTag("today-body")) {
+            val viewport = maxHeight
+            val goalsScroll = viewport < 480.dp
+            val goals = state.isToday && state.stageGoals.isNotEmpty()
+            Column(Modifier.fillMaxSize()) {
+                if (goals && !goalsScroll) StageGoalRow(state.stageGoals, actions.onOpenGoal, pagePadding = Dimens.pagePadding)
+                TodayList(state, actions, withGoals = goals && goalsScroll, viewport = viewport, modifier = Modifier.weight(1f))
+                if (state.undoTask != null) {
+                    UndoBar(state.undoTask, onUndo = actions.onUndoDelete, onClose = actions.onClearUndo)
                 }
-            }
-            if (state.undoTask != null) {
-                UndoBar(state.undoTask, onUndo = actions.onUndoDelete, onClose = actions.onClearUndo)
             }
         }
     }
@@ -218,116 +179,190 @@ fun TodayContent(state: TodayUiState, actions: TodayActions) {
     }
 }
 
-/** “阶段目标”和一排横向滑动的目标卡片。放在清单外面，清单滚动时它不动 */
+/** 顶栏：左边两行（“今天”大字，下面“‹ 12月19日 周六 ›”），右边加号和设置两个圆按钮 */
 @Composable
-private fun StageGoalRow(goals: List<StageGoal>, onOpenGoal: (Long) -> Unit) {
-    Column(Modifier.fillMaxWidth().testTag("stage-goal-row")) {
-        Text("阶段目标", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
-        BoxWithConstraints(Modifier.fillMaxWidth()) {
-            // 只有一张时占满宽度（左右各留 16dp）；多张时每张窄 56dp，下一张露出一角
-            val cardWidth = maxWidth - 32.dp - if (goals.size > 1) 56.dp else 0.dp
-            LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                items(goals, key = { it.planId }) { goal -> StageGoalCard(goal, Modifier.width(cardWidth), onClick = { onOpenGoal(goal.planId) }) }
-            }
-        }
-        Spacer(Modifier.height(4.dp))
-    }
-}
-
-@Composable
-private fun TodayItemRow(
-    item: TodayItem,
-    enabled: Boolean,
-    onClick: (TodayItem) -> Unit,
-    onEdit: (TodayItem) -> Unit,
-    onDelete: (TodayItem) -> Unit,
-) {
-    // 临时任务可以长按编辑、删除（PRD 4.4）；计划只在今日页记录，详情从计划页或统计页进
-    val isTask = item.kind == ItemKind.TASK
-    var menuOpen by remember { mutableStateOf(false) }
-    Box {
-        Row(
-            modifier = Modifier.fillMaxWidth()
-                .combinedClickable(
-                    enabled = enabled,
-                    onClick = { onClick(item) },
-                    onLongClick = if (isTask) ({ menuOpen = true }) else null,
-                )
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            CircleCheck(
-                state = item.state,
-                enabled = enabled,
-                onClick = { onClick(item) },
-                modifier = Modifier.testTag("check-${item.kind.name.lowercase()}-${item.refId}"),
-            )
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(
-                    item.title,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = if (item.state == ItemState.DONE) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
-                )
-                if (item.subtitle.isNotEmpty()) {
-                    Text(item.subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+private fun TodayTopBar(state: TodayUiState, actions: TodayActions) {
+    val (main, sub) = splitDayTitle(state.dayTitle)
+    Row(
+        Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.statusBars).height(Dimens.topBarHeight).padding(start = Dimens.pagePadding, end = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(main, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (sub != null) {
+                Row(Modifier.height(24.dp), verticalAlignment = Alignment.CenterVertically) {
+                    // 后一天箭头的触摸区向右伸出 12dp；圆按钮的触摸区向左伸出 5dp，中间留 16dp，两个触摸区不重叠
+                    DayArrow(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "前一天", actions.onPreviousDay)
+                    Text(
+                        sub,
+                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.W600),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    DayArrow(Icons.AutoMirrored.Filled.KeyboardArrowRight, "后一天", actions.onNextDay)
+                    Spacer(Modifier.width(16.dp))
                 }
             }
         }
-        if (isTask) {
-            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                DropdownMenuItem(
-                    text = { Text("编辑") },
-                    onClick = {
-                        menuOpen = false
-                        onEdit(item)
-                    },
-                    modifier = Modifier.testTag("task-menu-edit"),
-                )
-                DropdownMenuItem(
-                    text = { Text("删除") },
-                    onClick = {
-                        menuOpen = false
-                        onDelete(item)
-                    },
-                    modifier = Modifier.testTag("task-menu-delete"),
-                )
-            }
-        }
+        RoundIconButton(Icons.Filled.Add, "添加临时任务", actions.onAddTask)
+        RoundIconButton(Icons.Filled.Settings, "设置", actions.onOpenSettings)
     }
 }
 
+/**
+ * 日期前后的箭头：看上去是 24dp 里的一个 16dp 图标，离日期 4dp；触摸区 48dp 居中在图标上，向四周伸出去
+ * （所以顶栏和它的祖先都不裁剪）。
+ */
 @Composable
-private fun WeeklyGoalRow(goal: WeeklyItem, enabled: Boolean, onClick: (WeeklyItem) -> Unit) {
-    Row(
-        modifier = Modifier.fillMaxWidth().clickable(enabled = enabled) { onClick(goal) }.padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
+private fun DayArrow(icon: ImageVector, description: String, onClick: () -> Unit) {
+    Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) {
+        Box(Modifier.requiredSize(48.dp).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
+            Icon(icon, description, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
+        }
+    }
+}
+
+/** 清单那一块，整块能滚动：回到今天的胶囊、（矮屏时的）阶段目标卡片、空状态，或者当日清单卡片加本周目标 */
+@Composable
+private fun TodayList(state: TodayUiState, actions: TodayActions, withGoals: Boolean, viewport: Dp, modifier: Modifier = Modifier) {
+    Column(
+        modifier.verticalScroll(rememberScrollState()).testTag("today-list")
+            .padding(horizontal = Dimens.pagePadding, vertical = 6.dp),
+        verticalArrangement = Arrangement.spacedBy(Dimens.cardGap),
     ) {
-        CircleCheck(
-            state = goal.state,
-            enabled = enabled,
-            onClick = { onClick(goal) },
-            modifier = Modifier.testTag("check-weekly-${goal.planId}"),
-        )
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Text(goal.title, style = MaterialTheme.typography.bodyLarge)
-            Text(goal.progressText, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (goal.todayText != null) {
-                Text(goal.todayText, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+        if (!state.isToday) {
+            PillButton("回到今天", actions.onGoToToday, Modifier.align(Alignment.End).testTag("back-to-today"))
+        }
+        if (withGoals) StageGoalRow(state.stageGoals, actions.onOpenGoal, pagePadding = 0.dp)
+        if (state.items.isEmpty() && state.weeklyGoals.isEmpty()) {
+            // 至少占满这一屏剩下的高度，说明和按钮才落在正中
+            val taken = 12.dp + if (state.isToday) 0.dp else Dimens.pillHeight + Dimens.cardGap
+            EmptyState("这一天没有要做的事。", "新建计划", actions.onNewPlan, Modifier.fillMaxWidth().heightIn(min = viewport - taken))
+        } else {
+            if (state.items.isNotEmpty()) DayListCard(state, actions)
+            if (state.weeklyGoals.isNotEmpty()) {
+                SectionTitle("本周目标")
+                AppCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(4.dp)) {
+                    state.weeklyGoals.forEachIndexed { index, goal ->
+                        if (index > 0) Spacer(Modifier.height(3.dp))
+                        WeeklyGoalRow(goal, state.isFuture, actions.onWeeklyClick)
+                    }
+                }
             }
         }
     }
 }
 
+/** 当日清单的卡片：表头（“1/2 已完成”加进度环），下面一条一行 */
+@Composable
+private fun DayListCard(state: TodayUiState, actions: TodayActions) {
+    AppCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(4.dp)) {
+        if (state.summary.isNotEmpty()) {
+            Row(
+                Modifier.fillMaxWidth().padding(start = 10.dp, end = 4.dp, top = 4.dp, bottom = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(state.summary, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f).testTag("today-summary"))
+                if (state.due > 0) {
+                    Spacer(Modifier.width(10.dp))
+                    ProgressRing(percent = (state.done * 100.0 / state.due).roundToInt(), modifier = Modifier.testTag("today-ring"))
+                }
+            }
+        }
+        state.items.forEachIndexed { index, item ->
+            if (index > 0) Spacer(Modifier.height(3.dp))
+            val tone = when {
+                item.state == ItemState.DONE -> RowTone.DONE              // 打勾并弱化（PRD 4.2）
+                state.isToday -> RowTone.ATTENTION                         // 今天还没做完的，暖色底提醒
+                else -> RowTone.NORMAL
+            }
+            // 临时任务可以长按编辑、删除（PRD 4.4）；计划只在今日页记录，详情从计划页或统计页进
+            val isTask = item.kind == ItemKind.TASK
+            var menuOpen by remember { mutableStateOf(false) }
+            Box {
+                val key = "${item.kind.name.lowercase()}-${item.refId}"
+                ListRow(
+                    title = item.title,
+                    modifier = Modifier.fillMaxWidth().testTag("item-$key"),
+                    state = item.state,
+                    circle = true,
+                    tone = tone,
+                    enabled = !state.isFuture,
+                    onCircleClick = { actions.onItemClick(item) },
+                    onClick = { actions.onItemClick(item) },
+                    onLongClick = if (isTask) ({ menuOpen = true }) else null,
+                    circleTag = "check-$key",
+                    trailing = if (item.subtitle.isNotEmpty()) ({ RowValue(item.subtitle, warm = tone == RowTone.ATTENTION) }) else null,
+                )
+                if (isTask) {
+                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                        DropdownMenuItem(
+                            text = { Text("编辑") },
+                            onClick = {
+                                menuOpen = false
+                                actions.onEditTask(item)
+                            },
+                            modifier = Modifier.testTag("task-menu-edit"),
+                        )
+                        DropdownMenuItem(
+                            text = { Text("删除") },
+                            onClick = {
+                                menuOpen = false
+                                actions.onDeleteTask(item)
+                            },
+                            modifier = Modifier.testTag("task-menu-delete"),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** 本周目标的一行：名字下面是今天记了多少，右边上下两行“本周 / 2/3” */
+@Composable
+private fun WeeklyGoalRow(goal: WeeklyItem, isFuture: Boolean, onClick: (WeeklyItem) -> Unit) {
+    val achieved = goal.quota > 0 && goal.doneThisWeek >= goal.quota
+    ListRow(
+        title = goal.title,
+        modifier = Modifier.fillMaxWidth().testTag("item-weekly-${goal.planId}"),
+        state = goal.state,
+        circle = true,
+        subtitle = goal.todayText,
+        subtitleAccent = true,
+        enabled = !isFuture,
+        onCircleClick = { onClick(goal) },
+        circleTag = "check-weekly-${goal.planId}",
+        trailing = { StackedValue(if (achieved) "本周 · 已达成" else "本周", "${goal.doneThisWeek}/${goal.quota}", accent = achieved) },
+    )
+}
+
+/** 一排横向滑动的阶段目标卡片。[pagePadding] 是卡片离页面两边的距离（固定在顶上时 16dp；在清单里时清单已经留了白，传 0） */
+@Composable
+private fun StageGoalRow(goals: List<StageGoal>, onOpenGoal: (Long) -> Unit, pagePadding: Dp) {
+    BoxWithConstraints(Modifier.fillMaxWidth().testTag("stage-goal-row")) {
+        // 只有一张时占满宽度；多张时每张窄 56dp，下一张露出一角
+        val cardWidth = maxWidth - pagePadding * 2 - if (goals.size > 1) 56.dp else 0.dp
+        LazyRow(contentPadding = PaddingValues(horizontal = pagePadding, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            items(goals, key = { it.planId }) { goal -> StageGoalCard(goal, Modifier.width(cardWidth), onClick = { onOpenGoal(goal.planId) }) }
+        }
+    }
+}
+
+/** 撤销条：深色圆角条，在清单下面自己占一行 */
 @Composable
 private fun UndoBar(task: Task, onUndo: () -> Unit, onClose: () -> Unit) {
-    Row(
-        modifier = Modifier.fillMaxWidth().testTag("undo-bar").padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
+    Surface(
+        modifier = Modifier.padding(start = Dimens.pagePadding, end = Dimens.pagePadding, bottom = 8.dp),
+        color = MaterialTheme.colorScheme.inverseSurface,
+        shape = RoundedCornerShape(16.dp),
     ) {
-        Text("已删除“${task.title}”", modifier = Modifier.weight(1f))
-        TextButton(onClick = onUndo, modifier = Modifier.testTag("undo-button")) { Text("撤销") }
-        TextButton(onClick = onClose) { Text("关闭") }
+        Row(Modifier.testTag("undo-bar").padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("已删除“${task.title}”", color = MaterialTheme.colorScheme.inverseOnSurface, modifier = Modifier.weight(1f))
+            TextButton(onClick = onUndo, modifier = Modifier.testTag("undo-button"), colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.inversePrimary)) { Text("撤销") }
+            TextButton(onClick = onClose, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.inverseOnSurface)) { Text("关闭") }
+        }
     }
 }
