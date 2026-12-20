@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.foundation.rememberScrollState
@@ -66,6 +68,11 @@ fun HistoryHeatmap(cells: List<PlanHistoryCell>, onCellClick: (LocalDate) -> Uni
         if (starts.isEmpty() || starts.first().first * pitch >= need) starts.add(0, 0 to cells.first().date)
         starts
     }
+    // 标签从列的左边缘向右伸出列外。1 号落在最后一列时（每月头几天），标签就伸到格子区外面，
+    // 而滚动区只到自己内容的宽度，所以要特意在右边留出它的宽度，否则会被裁掉
+    val labelRoom = remember(labelStyle, density) {
+        with(density) { textMeasurer.measure(AnnotatedString("10月"), labelStyle).size.width.toDp() } + 2.dp - CellPitch
+    }
     Row(modifier) {
         Column(Modifier.padding(top = LabelLine)) {
             for (label in listOf("一", "二", "三", "四", "五", "六", "日")) {
@@ -115,6 +122,7 @@ fun HistoryHeatmap(cells: List<PlanHistoryCell>, onCellClick: (LocalDate) -> Uni
                     }
                 }
             }
+            Spacer(Modifier.width(labelRoom.coerceAtLeast(0.dp)))
         }
     }
 }

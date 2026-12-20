@@ -81,4 +81,23 @@ class HistoryHeatmapTest {
         val shown = label.right - label.left
         assertTrue("标签被裁掉了: 显示 $shown，整行文字 $fullWidth", shown.value >= fullWidth.value - 0.5f)
     }
+
+    @Test fun `a month label in the last column is not cut off at the right`() {
+        val start = d("2026-09-28")      // 周一；到 12 月 6 日，12 月 1 日落在最后一列
+        val cells = (0..69).map { PlanHistoryCell(start.plusDays(it.toLong()), HistoryCellState.MISSED) }
+        var fullWidth = 0.dp
+        compose.setContent {
+            DailyProgressTheme {
+                val measurer = rememberTextMeasurer()
+                val density = LocalDensity.current
+                fullWidth = with(density) { measurer.measure(AnnotatedString("12月"), MaterialTheme.typography.labelSmall).size.width.toDp() }
+                HistoryHeatmap(cells, {}, Modifier.padding(8.dp))
+            }
+        }
+        // 标签从这一列的左边缘起向右伸，滚动区要在右边给它留出地方
+        val label = compose.onNodeWithText("12月").getBoundsInRoot()
+        val shown = label.right - label.left
+        assertTrue("标签比一列窄，这个测试测不到裁切", fullWidth > 16.dp + 1.dp)
+        assertTrue("标签被裁掉了: 显示 $shown，整行文字 $fullWidth", shown.value >= fullWidth.value - 0.5f)
+    }
 }
