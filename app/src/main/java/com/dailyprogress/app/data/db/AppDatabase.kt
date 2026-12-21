@@ -5,6 +5,7 @@ import androidx.room.RoomDatabase
 import com.dailyprogress.app.data.db.dao.PlanDao
 import com.dailyprogress.app.data.db.dao.ProgressDao
 import com.dailyprogress.app.data.db.dao.TaskDao
+import com.dailyprogress.app.data.db.dao.WorkspaceDao
 import com.dailyprogress.app.data.db.entity.AiArtifactEntity
 import com.dailyprogress.app.data.db.entity.AiConversationEntity
 import com.dailyprogress.app.data.db.entity.AiMessageEntity
@@ -27,4 +28,5 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun planDao(): PlanDao
     abstract fun progressDao(): ProgressDao
     abstract fun taskDao(): TaskDao
+    abstract fun workspaceDao(): WorkspaceDao
 }

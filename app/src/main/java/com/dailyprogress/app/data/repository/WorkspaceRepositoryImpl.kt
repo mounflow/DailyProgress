@@ -1,0 +1,42 @@
+package com.dailyprogress.app.data.repository
+
+import com.dailyprogress.app.data.db.JsonLists
+import com.dailyprogress.app.data.db.dao.WorkspaceDao
+import com.dailyprogress.app.data.db.toDomain
+import com.dailyprogress.app.data.db.toEntity
+import com.dailyprogress.app.domain.model.EntryRules
+import com.dailyprogress.app.domain.model.WorkspaceEntry
+import com.dailyprogress.app.domain.repository.WorkspaceRepository
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import java.time.Clock
+import java.time.Instant
+
+class WorkspaceRepositoryImpl(private val dao: WorkspaceDao, private val clock: Clock) : WorkspaceRepository {
+    override fun observeEntries(): Flow<List<WorkspaceEntry>> = dao.observeActive().map { list -> list.map { it.toDomain() } }
+    override fun observeTrash(): Flow<List<WorkspaceEntry>> = dao.observeTrash().map { list -> list.map { it.toDomain() } }
+    override fun observeEntry(id: Long): Flow<WorkspaceEntry?> = dao.observe(id).map { it?.toDomain() }
+    override fun observeCategories(): Flow<List<String>> = dao.observeCategories()
+    override fun observeTags(): Flow<List<String>> = dao.observeActive().map { list -> list.flatMap { JsonLists.read(it.tags) }.distinct().sorted() }
+
+    override suspend fun get(id: Long): WorkspaceEntry? = dao.get(id)?.toDomain()
+
+    override suspend fun save(entry: WorkspaceEntry): Long {
+        if (EntryRules.problem(entry.content) != null) throw IllegalArgumentException("写点内容再保存")
+        val now = clock.millis()
+        val cleaned = entry.copy(title = EntryRules.cleanLine(entry.title), category = EntryRules.cleanLine(entry.category), tags = EntryRules.cleanTags(entry.tags))
+        return if (entry.id == 0L) {
+            dao.insert(cleaned.copy(createdAt = Instant.ofEpochMilli(now), updatedAt = Instant.ofEpochMilli(now), deletedAt = null).toEntity())
+        } else {
+            val existing = dao.get(entry.id) ?: throw IllegalArgumentException("记录不存在")
+            dao.update(existing.copy(title = cleaned.title, content = cleaned.content, category = cleaned.category, tags = JsonLists.write(cleaned.tags), updatedAt = now))
+            entry.id
+        }
+    }
+
+    override suspend fun moveToTrash(id: Long) = dao.moveToTrash(id, clock.millis())
+    override suspend fun restore(id: Long) = dao.restore(id)
+    override suspend fun destroy(id: Long) = dao.delete(id)
+    override suspend fun destroyOlderThan(before: Instant): Int = dao.deleteOlderThan(before.toEpochMilli())
+    override suspend fun destroyAllTrash(): Int = dao.deleteAllTrash()
+}

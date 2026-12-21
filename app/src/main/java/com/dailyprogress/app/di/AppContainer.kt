@@ -4,9 +4,11 @@ import com.dailyprogress.app.data.db.AppDatabase
 import com.dailyprogress.app.data.repository.PlanRepositoryImpl
 import com.dailyprogress.app.data.repository.ProgressRepositoryImpl
 import com.dailyprogress.app.data.repository.TaskRepositoryImpl
+import com.dailyprogress.app.data.repository.WorkspaceRepositoryImpl
 import com.dailyprogress.app.domain.repository.PlanRepository
 import com.dailyprogress.app.domain.repository.ProgressRepository
 import com.dailyprogress.app.domain.repository.TaskRepository
+import com.dailyprogress.app.domain.repository.WorkspaceRepository
 import com.dailyprogress.app.domain.usecase.plan.ObservePlanDetail
 import com.dailyprogress.app.domain.usecase.plan.ObservePlanList
 import com.dailyprogress.app.domain.usecase.plan.ObserveStageGoal
@@ -33,6 +35,7 @@ class AppContainer(
     val planRepository: PlanRepository = PlanRepositoryImpl(database, clock)
     val progressRepository: ProgressRepository = ProgressRepositoryImpl(database.progressDao(), clock)
     val taskRepository: TaskRepository = TaskRepositoryImpl(database.taskDao(), clock)
+    val workspaceRepository: WorkspaceRepository = WorkspaceRepositoryImpl(database.workspaceDao(), clock)
 
     val observeDay = ObserveDay(planRepository, taskRepository, computeDispatcher)
     val recordProgress = RecordProgress(progressRepository)
