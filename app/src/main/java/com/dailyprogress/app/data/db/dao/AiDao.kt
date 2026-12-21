@@ -1,0 +1,31 @@
+package com.dailyprogress.app.data.db.dao
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.Query
+import androidx.room.Update
+import com.dailyprogress.app.data.db.entity.AiArtifactEntity
+import com.dailyprogress.app.data.db.entity.AiConversationEntity
+import com.dailyprogress.app.data.db.entity.AiMessageEntity
+import kotlinx.coroutines.flow.Flow
+
+/** 成果、对话、消息、服务商。计划（二）只用到成果的全部和对话的读；对话和消息的写、服务商，在计划（三）里补 */
+@Dao
+interface AiDao {
+    @Insert suspend fun insertArtifact(artifact: AiArtifactEntity): Long
+    @Update suspend fun updateArtifact(artifact: AiArtifactEntity)
+    @Query("SELECT * FROM ai_artifact WHERE id = :id") suspend fun getArtifact(id: Long): AiArtifactEntity?
+    @Query("SELECT * FROM ai_artifact WHERE id = :id AND deleted_at IS NULL") fun observeArtifact(id: Long): Flow<AiArtifactEntity?>
+    @Query("SELECT * FROM ai_artifact WHERE deleted_at IS NULL ORDER BY created_at DESC, id DESC") fun observeArtifacts(): Flow<List<AiArtifactEntity>>
+    @Query("SELECT * FROM ai_artifact WHERE deleted_at IS NOT NULL ORDER BY deleted_at DESC") fun observeArtifactTrash(): Flow<List<AiArtifactEntity>>
+    @Query("UPDATE ai_artifact SET deleted_at = :at WHERE id = :id AND deleted_at IS NULL") suspend fun moveToTrash(id: Long, at: Long)
+    @Query("UPDATE ai_artifact SET deleted_at = NULL WHERE id = :id") suspend fun restoreArtifact(id: Long)
+    @Query("DELETE FROM ai_artifact WHERE id = :id") suspend fun deleteArtifact(id: Long)
+    @Query("DELETE FROM ai_artifact WHERE deleted_at IS NOT NULL AND deleted_at < :before") suspend fun deleteArtifactsOlderThan(before: Long): Int
+    @Query("DELETE FROM ai_artifact WHERE deleted_at IS NOT NULL") suspend fun deleteAllArtifactTrash(): Int
+
+    @Insert suspend fun insertConversation(conversation: AiConversationEntity): Long
+    @Insert suspend fun insertMessage(message: AiMessageEntity): Long
+    @Query("SELECT * FROM ai_conversation WHERE entry_id = :entryId ORDER BY updated_at DESC, id DESC") fun observeConversationsOf(entryId: Long): Flow<List<AiConversationEntity>>
+    @Query("SELECT * FROM ai_message WHERE conversation_id IN (SELECT id FROM ai_conversation WHERE entry_id = :entryId) ORDER BY id") fun observeMessagesOf(entryId: Long): Flow<List<AiMessageEntity>>
+}

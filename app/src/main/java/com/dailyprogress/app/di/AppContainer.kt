@@ -1,10 +1,14 @@
 package com.dailyprogress.app.di
 
 import com.dailyprogress.app.data.db.AppDatabase
+import com.dailyprogress.app.data.repository.ArtifactRepositoryImpl
+import com.dailyprogress.app.data.repository.ConversationRepositoryImpl
 import com.dailyprogress.app.data.repository.PlanRepositoryImpl
 import com.dailyprogress.app.data.repository.ProgressRepositoryImpl
 import com.dailyprogress.app.data.repository.TaskRepositoryImpl
 import com.dailyprogress.app.data.repository.WorkspaceRepositoryImpl
+import com.dailyprogress.app.domain.repository.ArtifactRepository
+import com.dailyprogress.app.domain.repository.ConversationRepository
 import com.dailyprogress.app.domain.repository.PlanRepository
 import com.dailyprogress.app.domain.repository.ProgressRepository
 import com.dailyprogress.app.domain.repository.TaskRepository
@@ -36,6 +40,8 @@ class AppContainer(
     val progressRepository: ProgressRepository = ProgressRepositoryImpl(database.progressDao(), clock)
     val taskRepository: TaskRepository = TaskRepositoryImpl(database.taskDao(), clock)
     val workspaceRepository: WorkspaceRepository = WorkspaceRepositoryImpl(database.workspaceDao(), clock)
+    val artifactRepository: ArtifactRepository = ArtifactRepositoryImpl(database.aiDao(), clock)
+    val conversationRepository: ConversationRepository = ConversationRepositoryImpl(database.aiDao())
 
     val observeDay = ObserveDay(planRepository, taskRepository, computeDispatcher)
     val recordProgress = RecordProgress(progressRepository)

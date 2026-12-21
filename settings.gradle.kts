@@ -18,4 +18,4 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "DailyProgress"
-include(":app")
+include(":app", ":model")

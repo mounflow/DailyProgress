@@ -60,6 +60,7 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
     // 只用运行库读写简单的 JSON；@Serializable 类在 :model 模块里（:app 里和 Room 的 KSP 冲突）
     implementation(libs.kotlinx.serialization.json)
+    implementation(project(":model"))
 
     debugImplementation(libs.androidx.compose.ui.tooling)
     debugImplementation(libs.androidx.compose.ui.test.manifest)

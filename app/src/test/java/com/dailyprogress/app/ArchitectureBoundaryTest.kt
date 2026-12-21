@@ -26,8 +26,8 @@ class ArchitectureBoundaryTest {
         assertEquals(emptyList<String>(), forbidden("ui", listOf("com.dailyprogress.app.data")))
     }
 
-    @Test fun `domain depends only on the standard library, java time, and coroutines`() {
-        val allowed = listOf("kotlin.", "kotlinx.coroutines.", "java.", "javax.", "com.dailyprogress.app.domain.")
+    @Test fun `domain depends only on the standard library, java time, coroutines and the model module`() {
+        val allowed = listOf("kotlin.", "kotlinx.coroutines.", "java.", "javax.", "com.dailyprogress.app.domain.", "com.dailyprogress.app.model.")
         val violations = sources("domain").flatMap { file ->
             imports(file).filter { imp -> allowed.none { imp.startsWith(it) } }.map { imp -> "${file.name}: $imp" }
         }
