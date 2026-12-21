@@ -82,6 +82,37 @@ class BackupValidationTest {
         assertTrue(data.copy(artifacts = listOf(data.artifacts.single().copy(sourceEntryIds = listOf(77L)))).problems().isEmpty())
     }
 
+    @Test fun `a date this app could never show is a problem`() {
+        val data = full()
+        assertTrue(data.copy(artifacts = listOf(data.artifacts.single().copy(sourceStart = Long.MAX_VALUE))).problems().isNotEmpty())
+        assertTrue(data.copy(plans = listOf(data.plans.single().copy(startDate = 3_000_001))).problems().isNotEmpty())
+        assertTrue(data.copy(plans = listOf(data.plans.single().copy(config = config().copy(endDate = -1)))).problems().isNotEmpty())
+        assertTrue(data.copy(planRevisions = listOf(data.planRevisions.single().copy(effectiveFrom = Long.MAX_VALUE))).problems().isNotEmpty())
+        assertTrue(data.copy(tasks = listOf(data.tasks.single().copy(date = 3_000_001))).problems().isNotEmpty())
+        assertTrue(data.copy(conversations = listOf(data.conversations.single().copy(refDate = Long.MAX_VALUE))).problems().isNotEmpty())
+        // 界内的最后一个日子可以
+        assertTrue(data.copy(tasks = listOf(data.tasks.single().copy(date = 3_000_000))).problems().isEmpty())
+    }
+
+    @Test fun `schedule numbers the editor would refuse are problems`() {
+        val data = full()
+        val bad = listOf(
+            config(scheduleType = "WEEKLY_TIMES").copy(weekDays = 0, timesPerWeek = 0),
+            config(scheduleType = "WEEKLY_TIMES").copy(weekDays = 0, timesPerWeek = 7),
+            config().copy(weekDays = 0),
+            config().copy(weekDays = 128),
+            config().copy(targetValue = 0.0),
+            config().copy(targetValue = -5.0),
+            config().copy(targetValue = 100001.0),
+            config().copy(totalTarget = 0.0),
+        )
+        for (it in bad) assertTrue(it.toString(), data.copy(plans = listOf(data.plans.single().copy(config = it))).problems().isNotEmpty())
+        assertTrue(data.copy(planRevisions = listOf(data.planRevisions.single().copy(config = config().copy(weekDays = 0)))).problems().isNotEmpty())
+        // 不设目标、不设阶段总量、按星期的排期之外 weekDays 是 0：都可以
+        assertTrue(data.copy(plans = listOf(data.plans.single().copy(config = config().copy(targetValue = null, totalTarget = 500.0)))).problems().isEmpty())
+        assertTrue(data.copy(plans = listOf(data.plans.single().copy(config = config(scheduleType = "WEEKLY_TIMES").copy(weekDays = 0, timesPerWeek = 3)))).problems().isEmpty())
+    }
+
     @Test fun `an unknown enum value is a problem`() {
         val data = full()
         assertTrue(data.copy(plans = listOf(data.plans.single().copy(config = config(scheduleType = "SOMETIMES")))).problems().isNotEmpty())

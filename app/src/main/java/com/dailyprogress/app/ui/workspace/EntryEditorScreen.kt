@@ -258,7 +258,8 @@ private fun CategorySheet(state: EntryEditorUiState, actions: EntryEditorActions
             )
         }
         Spacer(Modifier.height(10.dp))
-        AddRow("新分类", "category-input", "category-add", allowed = true, onAdd = actions.onAddCategory)
+        // 加好了就关，和点一个已有的分类一样：底栏的分类按钮上能看到它
+        AddRow("新分类", "category-input", "category-add", allowed = true, onAdd = { actions.onAddCategory(it); actions.onClosePicker() })
         if (state.category != null) {
             Spacer(Modifier.height(8.dp))
             PillButton("清除分类", { actions.onClearCategory(); actions.onClosePicker() }, Modifier.fillMaxWidth().testTag("category-clear"), PillKind.DANGER)
@@ -270,9 +271,11 @@ private fun CategorySheet(state: EntryEditorUiState, actions: EntryEditorActions
 @Composable
 private fun TagSheet(state: EntryEditorUiState, actions: EntryEditorActions) {
     val full = state.tags.size >= EntryRules.MAX_TAGS
+    // 刚在这里加的标签别的记录上还没有：也要有选中的小标签，不然看不见、也取消不掉
+    val options = (state.tags + state.allTags).distinct()
     AppBottomSheet("标签", onDismiss = actions.onClosePicker) {
-        if (state.allTags.isNotEmpty()) {
-            ChoiceChips(state.allTags, state.tags.toSet(), actions.onToggleTag)
+        if (options.isNotEmpty()) {
+            ChoiceChips(options, state.tags.toSet(), actions.onToggleTag)
             Spacer(Modifier.height(12.dp))
         }
         AddRow("新标签", "tag-input", "tag-add", allowed = !full, onAdd = actions.onAddTag)

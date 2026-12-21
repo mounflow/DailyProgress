@@ -4,6 +4,7 @@ import com.dailyprogress.app.domain.repository.BackupFormat
 import com.dailyprogress.app.domain.repository.BackupStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import java.io.OutputStream
 import kotlin.coroutines.cancellation.CancellationException
@@ -11,7 +12,12 @@ import kotlin.coroutines.cancellation.CancellationException
 enum class ImportResult { DONE, UNRECOGNISED, FAILED }
 
 /** 导出全部数据（JSON）、导入（PRD 8.1） */
-class BackupUseCases(private val store: BackupStore, private val format: BackupFormat) {
+class BackupUseCases(private val store: BackupStore, private val format: BackupFormat, private val maxFileBytes: Int = MAX_FILE_BYTES) {
+    companion object {
+        /** 备份文件最多多大。选错的大文件不整个读进内存：超过就当“文件无法识别” */
+        const val MAX_FILE_BYTES = 32 * 1024 * 1024
+    }
+
     /** 把全部数据写成一个 JSON 文件。写不出去会抛 IOException，由调用的一方决定怎么办 */
     suspend fun exportJson(out: OutputStream) {
         val text = format.encode(store.readAll())
@@ -24,7 +30,7 @@ class BackupUseCases(private val store: BackupStore, private val format: BackupF
      */
     suspend fun importJson(input: InputStream): ImportResult {
         val data = try {
-            withContext(Dispatchers.IO) { format.decode(input.readBytes().toString(Charsets.UTF_8)) }
+            withContext(Dispatchers.IO) { readBounded(input, maxFileBytes)?.toString(Charsets.UTF_8)?.let { format.decode(it) } }
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
@@ -39,5 +45,18 @@ class BackupUseCases(private val store: BackupStore, private val format: BackupF
         } catch (_: Exception) {
             ImportResult.FAILED
         }
+    }
+
+    /** 最多读 [limit] 个字节，再多就是 null（选错的文件不整个读进内存）。不关这个流 */
+    private fun readBounded(input: InputStream, limit: Int): ByteArray? {
+        val out = ByteArrayOutputStream()
+        val buffer = ByteArray(16 * 1024)
+        while (true) {
+            val n = input.read(buffer)
+            if (n < 0) break
+            if (out.size() + n > limit) return null
+            out.write(buffer, 0, n)
+        }
+        return out.toByteArray()
     }
 }

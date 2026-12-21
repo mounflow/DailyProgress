@@ -131,7 +131,7 @@ class DataScreenTest {
         val r = Recorder()
         show(DataUiState(confirmImport = true), r)
         compose.onNodeWithText("导入数据？").assertIsDisplayed()
-        compose.onNodeWithText("将覆盖当前数据，建议先导出备份").assertIsDisplayed()
+        compose.onNodeWithText("将覆盖当前所有数据，建议先导出备份").assertIsDisplayed()
         compose.onNodeWithTag("confirm-cancel").performClick()
         assertEquals(1, r.cancelImport)
         assertEquals(0, r.confirmImport)

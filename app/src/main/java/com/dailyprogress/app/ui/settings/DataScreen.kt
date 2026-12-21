@@ -133,7 +133,7 @@ fun DataContent(state: DataUiState, actions: DataActions) {
     }
     if (state.confirmImport) {
         ConfirmDialog(
-            title = "导入数据？", text = "将覆盖当前数据，建议先导出备份", confirmLabel = "导入",
+            title = "导入数据？", text = "将覆盖当前所有数据，建议先导出备份", confirmLabel = "导入",
             onConfirm = actions.onConfirmImport, onDismiss = actions.onCancelImport, destructive = true,
         )
     }

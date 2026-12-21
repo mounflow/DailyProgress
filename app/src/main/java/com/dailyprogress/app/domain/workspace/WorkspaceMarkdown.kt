@@ -58,13 +58,18 @@ object WorkspaceMarkdown {
         }
     }
 
-    /** 名字撞了的后面试着加“ (2)”“ (3)”，加到不撞为止（ZIP 里不许有重名的条目） */
+    /**
+     * 名字撞了的后面试着加“ (2)”“ (3)”，加到不撞为止（ZIP 里不许有重名的条目）。
+     * 加了序号的名字可能本来就是一个标题（“笔记 (2)”），很长的标题截短以后也可能撞：所以是接着往后试，不是只试一次
+     */
     private fun withUniqueNames(files: List<Pair<String, String>>): List<Pair<String, String>> {
-        val seen = HashMap<String, Int>()
+        val seen = HashSet<String>()
         return files.map { (name, content) ->
-            val before = seen.getOrDefault(name, 0)
-            seen[name] = before + 1
-            (if (before == 0) name else EntryMarkdown.fit("${name.removeSuffix(".md")} (${before + 1})") + ".md") to content
+            val stem = name.removeSuffix(".md")
+            var candidate = name
+            var number = 1
+            while (!seen.add(candidate)) candidate = EntryMarkdown.numbered(stem, ++number)
+            candidate to content
         }
     }
 }

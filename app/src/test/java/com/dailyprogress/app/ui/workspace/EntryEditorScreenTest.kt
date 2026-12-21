@@ -217,11 +217,28 @@ class EntryEditorScreenTest {
         compose.onNodeWithTag("category-生活").assertIsDisplayed().performClick()
         assertEquals("生活", r.category)
         assertEquals(1, r.closePicker)
+        compose.onNodeWithTag("category-clear").assertIsDisplayed().performClick()
+        assertEquals(1, r.clearCategory)
         compose.onNodeWithTag("category-input").performTextInput("读书")
         compose.onNodeWithTag("category-add").performClick()
         assertEquals("读书", r.addCategory)
-        compose.onNodeWithTag("category-clear").assertIsDisplayed().performClick()
-        assertEquals(1, r.clearCategory)
+    }
+
+    @Test fun `adding a new category closes the picker`() {
+        val r = Recorder()
+        show(state(content = "x", picker = EntryPicker.CATEGORY, categories = listOf("技术")), r)
+        compose.onNodeWithTag("category-input").performTextInput("读书")
+        compose.onNodeWithTag("category-add").performClick()
+        assertEquals("读书", r.addCategory)
+        assertEquals(1, r.closePicker)
+    }
+
+    @Test fun `a tag that is not on any entry yet still has a chosen chip and can be unticked`() {
+        val r = Recorder()
+        show(state(content = "x", picker = EntryPicker.TAGS, allTags = listOf("a", "b"), tags = listOf("a", "c")), r)
+        compose.onNodeWithTag("chip-c").assertIsSelected().performClick()
+        assertEquals("c", r.toggleTag)
+        compose.onNodeWithTag("chip-a").assertIsSelected()
     }
 
     @Test fun `only the chosen category is marked as chosen, and clearing is offered only when one is chosen`() {

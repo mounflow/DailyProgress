@@ -82,6 +82,22 @@ class WorkspaceMarkdownTest {
         assertEquals(files.size, files.map { it.first }.toSet().size)
     }
 
+    @Test fun `a number that is already taken by a real title is skipped`() {
+        val files = WorkspaceMarkdown.files(listOf(entry(1, "笔记"), entry(2, "笔记 (2)"), entry(3, "笔记")), emptyList(), zone)
+        assertEquals(listOf("2026-12-19 笔记.md", "2026-12-19 笔记 (2).md", "2026-12-19 笔记 (3).md"), files.map { it.first })
+    }
+
+    @Test fun `long titles that would share a name still get a file each`() {
+        val long = "很长".repeat(150)
+        val files = WorkspaceMarkdown.files(listOf(entry(1, long), entry(2, long), entry(3, long)), emptyList(), zone)
+        val names = files.map { it.first }
+        assertEquals(3, names.toSet().size)
+        assertTrue(names[1].endsWith(" (2).md"))
+        assertTrue(names[2].endsWith(" (3).md"))
+        // 序号要留出地方：截短的是标题，不是序号
+        for (name in names) assertTrue("$name 有 ${name.toByteArray().size} 字节", name.toByteArray().size <= 200)
+    }
+
     @Test fun `a zip holds every file with its name`() {
         val files = listOf(
             "2026-12-19 C语言笔记.md" to "# C语言笔记\n\n正文\n",

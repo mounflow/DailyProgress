@@ -56,8 +56,16 @@ object EntryMarkdown {
         title.replace(BLANKS, " ").replace(FORBIDDEN, "").trim(' ', '.')
 
     /** 太长就从后面截，不把一个 emoji 切成两半；给“.md”留出地方 */
-    internal fun fit(name: String): String {
-        val limit = MAX_NAME_BYTES - ".md".length
+    internal fun fit(name: String): String = fitTo(name, MAX_NAME_BYTES - ".md".length)
+
+    /** “{stem} (n).md”：重名时用的。截短的是 stem，序号和“.md”都留出地方，不会被截掉 */
+    internal fun numbered(stem: String, number: Int): String {
+        val suffix = " ($number)"
+        return fitTo(stem, MAX_NAME_BYTES - ".md".length - suffix.toByteArray(Charsets.UTF_8).size) + suffix + ".md"
+    }
+
+    /** 截到不超过 [limit] 个字节：不把一个 emoji 切成两半，最后不留空格和点 */
+    private fun fitTo(name: String, limit: Int): String {
         if (name.toByteArray(Charsets.UTF_8).size <= limit) return name
         var end = name.length
         while (end > 0 && name.substring(0, end).toByteArray(Charsets.UTF_8).size > limit) end--
