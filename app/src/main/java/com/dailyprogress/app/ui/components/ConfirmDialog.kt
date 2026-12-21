@@ -11,9 +11,20 @@ import androidx.compose.ui.platform.testTag
 import com.dailyprogress.app.ui.theme.Dimens
 import com.dailyprogress.app.ui.theme.appColors
 
-/** destructive = true 是删除：确认按钮的字是红的。暂停、结束不传，是绿的 */
+/**
+ * destructive = true 是删除、丢弃、放弃这类收不回来的事：确认按钮的字是红的。暂停、结束不传，是绿的。
+ * 取消那边的字默认是“取消”；这里留下不走更贴切的时候换掉（“继续编辑”）。
+ */
 @Composable
-fun ConfirmDialog(title: String, text: String, confirmLabel: String, onConfirm: () -> Unit, onDismiss: () -> Unit, destructive: Boolean = false) {
+fun ConfirmDialog(
+    title: String,
+    text: String,
+    confirmLabel: String,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+    destructive: Boolean = false,
+    dismissLabel: String = "取消",
+) {
     val scheme = MaterialTheme.colorScheme
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -28,7 +39,7 @@ fun ConfirmDialog(title: String, text: String, confirmLabel: String, onConfirm: 
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, modifier = Modifier.testTag("confirm-cancel")) { Text("取消") }
+            TextButton(onClick = onDismiss, modifier = Modifier.testTag("confirm-cancel")) { Text(dismissLabel) }
         },
     )
 }

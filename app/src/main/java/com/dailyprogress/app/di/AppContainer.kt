@@ -7,6 +7,7 @@ import com.dailyprogress.app.data.repository.PlanRepositoryImpl
 import com.dailyprogress.app.data.repository.ProgressRepositoryImpl
 import com.dailyprogress.app.data.repository.TaskRepositoryImpl
 import com.dailyprogress.app.data.repository.WorkspaceRepositoryImpl
+import com.dailyprogress.app.domain.repository.AppSettingsRepository
 import com.dailyprogress.app.domain.repository.ArtifactRepository
 import com.dailyprogress.app.domain.repository.ConversationRepository
 import com.dailyprogress.app.domain.repository.PlanRepository
@@ -27,6 +28,7 @@ import com.dailyprogress.app.ui.plans.PlanListViewModel
 import com.dailyprogress.app.ui.plans.StageGoalViewModel
 import com.dailyprogress.app.ui.stats.StatsViewModel
 import com.dailyprogress.app.ui.today.TodayViewModel
+import com.dailyprogress.app.ui.workspace.EntryEditorViewModel
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import java.time.Clock
@@ -35,6 +37,9 @@ class AppContainer(
     val database: AppDatabase,
     val clock: Clock = Clock.systemDefaultZone(),
     computeDispatcher: CoroutineDispatcher = Dispatchers.Default,
+    val settings: AppSettingsRepository,
+    /** 这个容器关掉时要跟着收掉的东西（测试里是设置文件的写入协程）。应用里不用关，所以是空的 */
+    private val release: () -> Unit = {},
 ) {
     val planRepository: PlanRepository = PlanRepositoryImpl(database, clock)
     val progressRepository: ProgressRepository = ProgressRepositoryImpl(database.progressDao(), clock)
@@ -59,4 +64,8 @@ class AppContainer(
     fun planDetailViewModel(planId: Long): PlanDetailViewModel = PlanDetailViewModel(planId, observePlanDetail, planUseCases, recordProgress, clock)
     fun statsViewModel(): StatsViewModel = StatsViewModel(observeStats, clock)
     fun stageGoalViewModel(planId: Long): StageGoalViewModel = StageGoalViewModel(planId, observeStageGoal, clock)
+    fun entryEditorViewModel(entryId: Long?): EntryEditorViewModel = EntryEditorViewModel(entryId, workspaceRepository, settings, clock)
+
+    /** 测试建出来的容器用完以后调。应用进程活着的时候容器一直活着，不调 */
+    fun close() = release()
 }

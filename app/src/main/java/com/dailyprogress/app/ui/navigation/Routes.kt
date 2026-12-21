@@ -9,9 +9,12 @@ object Routes {
     const val PLAN_GOAL = "plans/goal/{planId}"          // 阶段目标页；参数 planId: Long
     const val STATS = "stats"
     const val WORKSPACE = "workspace"
+    const val ENTRY_NEW = "workspace/edit"                  // 快速记录
+    const val ENTRY_EDIT = "workspace/edit/{entryId}"      // 编辑记录；参数 entryId: Long
     const val SETTINGS = "settings"
 
     fun planDetail(planId: Long): String = "plans/detail/$planId"
     fun planEdit(planId: Long): String = "plans/edit/$planId"
     fun planGoal(planId: Long): String = "plans/goal/$planId"
+    fun entryEdit(entryId: Long? = null): String = if (entryId == null) ENTRY_NEW else "workspace/edit/$entryId"
 }

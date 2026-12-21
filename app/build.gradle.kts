@@ -58,6 +58,7 @@ dependencies {
     implementation(libs.androidx.room.ktx)
     ksp(libs.androidx.room.compiler)
     implementation(libs.kotlinx.coroutines.android)
+    implementation(libs.androidx.datastore.preferences)      // 设置：草稿、备份设置
     // 只用运行库读写简单的 JSON；@Serializable 类在 :model 模块里（:app 里和 Room 的 KSP 冲突）
     implementation(libs.kotlinx.serialization.json)
     implementation(project(":model"))

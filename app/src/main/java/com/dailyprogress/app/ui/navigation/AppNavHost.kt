@@ -40,6 +40,8 @@ import com.dailyprogress.app.ui.plans.StageGoalScreen
 import com.dailyprogress.app.ui.plans.StageGoalViewModel
 import com.dailyprogress.app.ui.today.TodayScreen
 import com.dailyprogress.app.ui.today.TodayViewModel
+import com.dailyprogress.app.ui.workspace.EntryEditorScreen
+import com.dailyprogress.app.ui.workspace.EntryEditorViewModel
 
 private val appTabs = listOf(
     AppTab(Routes.TODAY, "今日", Icons.Filled.Home, "tab-today"),
@@ -140,6 +142,15 @@ fun AppNavHost(navController: NavHostController, container: AppContainer, modifi
                 onOpenSettings = { navController.navigate(Routes.SETTINGS) },
             )
         }
+        composable(Routes.ENTRY_NEW) {
+            EntryEditorRoute(null, container, onDone = { navController.popBackStack() })
+        }
+        composable(
+            Routes.ENTRY_EDIT,
+            arguments = listOf(navArgument("entryId") { type = NavType.LongType }),
+        ) { entry ->
+            EntryEditorRoute(requireNotNull(entry.arguments).getLong("entryId"), container, onDone = { navController.popBackStack() })
+        }
         composable(Routes.SETTINGS) {
             // 计划（三）换成设置页面
             PlaceholderScreen(
@@ -148,4 +159,11 @@ fun AppNavHost(navController: NavHostController, container: AppContainer, modifi
             )
         }
     }
+}
+
+/** 快速记录和编辑记录是同一个页面：新建时 entryId 是 null */
+@Composable
+private fun EntryEditorRoute(entryId: Long?, container: AppContainer, onDone: () -> Unit) {
+    val vm: EntryEditorViewModel = viewModel(factory = viewModelFactory { initializer { container.entryEditorViewModel(entryId) } })
+    EntryEditorScreen(vm, onDone = onDone)
 }
