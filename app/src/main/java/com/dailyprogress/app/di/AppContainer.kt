@@ -20,6 +20,7 @@ import com.dailyprogress.app.domain.usecase.plan.ObserveStageGoal
 import com.dailyprogress.app.domain.usecase.plan.PlanUseCases
 import com.dailyprogress.app.domain.usecase.stats.ObserveStats
 import com.dailyprogress.app.domain.usecase.today.ManageTasks
+import com.dailyprogress.app.domain.usecase.workspace.ObserveWorkspace
 import com.dailyprogress.app.domain.usecase.today.ObserveDay
 import com.dailyprogress.app.domain.usecase.today.RecordProgress
 import com.dailyprogress.app.ui.plans.PlanDetailViewModel
@@ -29,6 +30,7 @@ import com.dailyprogress.app.ui.plans.StageGoalViewModel
 import com.dailyprogress.app.ui.stats.StatsViewModel
 import com.dailyprogress.app.ui.today.TodayViewModel
 import com.dailyprogress.app.ui.workspace.EntryEditorViewModel
+import com.dailyprogress.app.ui.workspace.WorkspaceViewModel
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import java.time.Clock
@@ -57,6 +59,7 @@ class AppContainer(
     val observeStageGoal = ObserveStageGoal(planRepository, computeDispatcher)
     val planUseCases = PlanUseCases(planRepository)
     val observeStats = ObserveStats(planRepository, taskRepository, computeDispatcher)
+    val observeWorkspace = ObserveWorkspace(workspaceRepository, artifactRepository, computeDispatcher)
 
     fun todayViewModel(): TodayViewModel = TodayViewModel(observeDay, recordProgress, manageTasks, clock)
     fun planListViewModel(): PlanListViewModel = PlanListViewModel(observePlanList, clock)
@@ -65,6 +68,7 @@ class AppContainer(
     fun statsViewModel(): StatsViewModel = StatsViewModel(observeStats, clock)
     fun stageGoalViewModel(planId: Long): StageGoalViewModel = StageGoalViewModel(planId, observeStageGoal, clock)
     fun entryEditorViewModel(entryId: Long?): EntryEditorViewModel = EntryEditorViewModel(entryId, workspaceRepository, settings, clock)
+    fun workspaceViewModel(): WorkspaceViewModel = WorkspaceViewModel(observeWorkspace, clock)
 
     /** 测试建出来的容器用完以后调。应用进程活着的时候容器一直活着，不调 */
     fun close() = release()

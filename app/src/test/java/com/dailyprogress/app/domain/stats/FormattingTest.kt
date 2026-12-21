@@ -14,6 +14,13 @@ import java.time.YearMonth
 class FormattingTest {
     private val today = d("2026-12-19")      // 周六
 
+    @Test fun `entry dates carry the year only when it is not this year`() {
+        assertEquals("12月19日", Formatting.entryDate(d("2026-12-19"), today))
+        assertEquals("1月1日", Formatting.entryDate(d("2026-01-01"), today))
+        assertEquals("2025年12月31日", Formatting.entryDate(d("2025-12-31"), today))
+        assertEquals("2027年1月1日", Formatting.entryDate(d("2027-01-01"), today))
+    }
+
     @Test fun `schedule summaries`() {
         val monWedFri = setOf(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY, DayOfWeek.FRIDAY)
         assertEquals("每天 · 50 个", Formatting.scheduleSummary(config(valueType = ValueType.COUNT, unit = "个", targetValue = 50.0)))

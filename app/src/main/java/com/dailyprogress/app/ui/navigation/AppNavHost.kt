@@ -42,6 +42,8 @@ import com.dailyprogress.app.ui.today.TodayScreen
 import com.dailyprogress.app.ui.today.TodayViewModel
 import com.dailyprogress.app.ui.workspace.EntryEditorScreen
 import com.dailyprogress.app.ui.workspace.EntryEditorViewModel
+import com.dailyprogress.app.ui.workspace.WorkspaceScreen
+import com.dailyprogress.app.ui.workspace.WorkspaceViewModel
 
 private val appTabs = listOf(
     AppTab(Routes.TODAY, "今日", Icons.Filled.Home, "tab-today"),
@@ -136,9 +138,11 @@ fun AppNavHost(navController: NavHostController, container: AppContainer, modifi
             )
         }
         composable(Routes.WORKSPACE) {
-            // 计划（二）换成工作区页面
-            PlaceholderScreen(
-                title = "工作区", text = "记录与成果将在后续版本提供。", tag = "page-workspace",
+            val vm: WorkspaceViewModel = viewModel(factory = viewModelFactory { initializer { container.workspaceViewModel() } })
+            WorkspaceScreen(
+                viewModel = vm,
+                onNewEntry = { navController.navigate(Routes.entryEdit()) },
+                onOpenEntry = { /* 计划（二）任务 7 接记录详情 */ },
                 onOpenSettings = { navController.navigate(Routes.SETTINGS) },
             )
         }

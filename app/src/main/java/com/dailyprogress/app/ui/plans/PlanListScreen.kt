@@ -12,10 +12,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
@@ -32,8 +30,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -44,6 +40,7 @@ import com.dailyprogress.app.ui.components.AppTopBar
 import com.dailyprogress.app.ui.components.EmptyState
 import com.dailyprogress.app.ui.components.ListRow
 import com.dailyprogress.app.ui.components.RoundIconButton
+import com.dailyprogress.app.ui.components.PillFab
 import com.dailyprogress.app.ui.components.SectionTitle
 import com.dailyprogress.app.ui.theme.Dimens
 
@@ -89,7 +86,7 @@ fun PlanListContent(state: PlanListUiState, actions: PlanListActions) {
                 actions = { RoundIconButton(Icons.Filled.Settings, "设置", actions.onOpenSettings) },
             )
         },
-        floatingActionButton = { NewPlanFab(actions.onNewPlan) },
+        floatingActionButton = { PillFab("新建", Icons.Filled.Add, actions.onNewPlan, Modifier.testTag("plan-new")) },
     ) { padding ->
         val data = state.data
         Box(Modifier.fillMaxSize().padding(padding)) {
@@ -175,16 +172,3 @@ private fun WeekProgress(text: String) {
     }
 }
 
-/** 右下角的“＋ 新建” */
-@Composable
-private fun NewPlanFab(onClick: () -> Unit) {
-    Row(
-        Modifier.shadow(6.dp, CircleShape).clip(CircleShape).background(MaterialTheme.colorScheme.primary)
-            .clickable(onClick = onClick).testTag("plan-new").height(56.dp).padding(horizontal = 20.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(Icons.Filled.Add, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary)
-        Spacer(Modifier.width(8.dp))
-        Text("新建", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onPrimary)
-    }
-}

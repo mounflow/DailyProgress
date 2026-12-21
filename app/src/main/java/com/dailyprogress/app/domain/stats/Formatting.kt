@@ -59,6 +59,9 @@ object Formatting {
     /** “12月19日” */
     fun dateLabel(date: LocalDate): String = "${date.monthValue}月${date.dayOfMonth}日"
 
+    /** 记录的创建日期：和今天同一年写“12月19日”，不是同一年带上年份“2025年12月19日” */
+    fun entryDate(date: LocalDate, today: LocalDate): String = if (date.year == today.year) dateLabel(date) else "${date.year}年${date.monthValue}月${date.dayOfMonth}日"
+
     /** “今天 · 12月19日 周六”“12月18日 周五” */
     fun dayTitle(date: LocalDate, today: LocalDate): String {
         val label = "${dateLabel(date)} 周${WEEKDAY_CHARS[date.dayOfWeek.value - 1]}"

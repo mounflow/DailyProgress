@@ -115,6 +115,18 @@ class AppShellTest {
         compose.onNodeWithTag("page-stage-goal").assertIsDisplayed()
     }
 
+    @Test fun `the workspace tab opens the new entry page and back returns to the workspace`() {
+        compose.onNodeWithTag("tab-workspace").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("workspace-new").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("workspace-new").performClick()
+        compose.onNodeWithTag("page-entry-editor").assertIsDisplayed()
+        compose.onNodeWithTag("tab-workspace").assertDoesNotExist()
+        compose.onNodeWithContentDescription("返回").performClick()
+        // 离开新建页前会把草稿写进设置文件：那是真正的磁盘读写，要等一下
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("page-workspace").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("page-workspace").assertIsDisplayed()
+    }
+
     @Test fun `the selected tab has a tinted pill behind its icon and the others do not`() {
         compose.onNodeWithTag("page-today").assertIsDisplayed()
         compose.onNodeWithTag("tab-today").assertIsSelected()
