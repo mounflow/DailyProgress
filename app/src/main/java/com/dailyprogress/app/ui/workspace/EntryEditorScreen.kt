@@ -5,15 +5,13 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -21,13 +19,10 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -48,6 +43,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dailyprogress.app.domain.model.EntryRules
+import com.dailyprogress.app.ui.components.AppBottomSheet
 import com.dailyprogress.app.ui.components.AppTopBar
 import com.dailyprogress.app.ui.components.ChoiceChips
 import com.dailyprogress.app.ui.components.ConfirmDialog
@@ -228,27 +224,6 @@ private fun EntryBody(content: String, onContentChange: (String) -> Unit, modifi
     )
 }
 
-/** 分类弹层、标签弹层共用的外壳：从下面弹出，和记录面板一个样子 */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun PickerSheet(onDismiss: () -> Unit, title: String, content: @Composable ColumnScope.() -> Unit) {
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        shape = RoundedCornerShape(topStart = Dimens.sheetTopRadius, topEnd = Dimens.sheetTopRadius),
-        containerColor = MaterialTheme.appColors.card,
-    ) {
-        Column(
-            Modifier.fillMaxWidth().navigationBarsPadding().imePadding()
-                .padding(start = Dimens.pagePadding, end = Dimens.pagePadding, top = 4.dp, bottom = 16.dp),
-        ) {
-            Text(title, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.testTag("picker-title"))
-            Spacer(Modifier.height(14.dp))
-            content()
-        }
-    }
-}
-
 /** 弹层里“新分类”“新标签”的输入框和“添加”：没写字、或者到了上限时“添加”是灰的 */
 @Composable
 private fun AddRow(placeholder: String, inputTag: String, buttonTag: String, allowed: Boolean, onAdd: (String) -> Unit) {
@@ -266,7 +241,7 @@ private fun AddRow(placeholder: String, inputTag: String, buttonTag: String, all
 /** 分类弹层：已有的分类一行一行（选中的带勾）；下面是“新分类”加“添加”；已经选了分类时最下面一个红色的“清除分类” */
 @Composable
 private fun CategorySheet(state: EntryEditorUiState, actions: EntryEditorActions) {
-    PickerSheet(actions.onClosePicker, "分类") {
+    AppBottomSheet("分类", onDismiss = actions.onClosePicker) {
         state.categories.forEach { name ->
             val chosen = name == state.category
             ListRow(
@@ -295,7 +270,7 @@ private fun CategorySheet(state: EntryEditorUiState, actions: EntryEditorActions
 @Composable
 private fun TagSheet(state: EntryEditorUiState, actions: EntryEditorActions) {
     val full = state.tags.size >= EntryRules.MAX_TAGS
-    PickerSheet(actions.onClosePicker, "标签") {
+    AppBottomSheet("标签", onDismiss = actions.onClosePicker) {
         if (state.allTags.isNotEmpty()) {
             ChoiceChips(state.allTags, state.tags.toSet(), actions.onToggleTag)
             Spacer(Modifier.height(12.dp))

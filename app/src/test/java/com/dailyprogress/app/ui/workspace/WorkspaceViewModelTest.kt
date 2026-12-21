@@ -218,4 +218,36 @@ class WorkspaceViewModelTest {
         advanceUntilIdle()
         assertTrue(vm.uiState.value.loaded)
     }
+
+    @Test fun `the artifact total does not change with the type filter`() = runTest(main.dispatcher) {
+        entry("a", "一")
+        artifact("每日复盘", ArtifactType.DAILY_REVIEW)
+        val vm = vm()
+        advanceUntilIdle()
+        vm.onTabChange(WorkspaceTab.ARTIFACTS)
+        advanceUntilIdle()
+        assertEquals(1, vm.uiState.value.artifactTotal)
+        vm.setType(ArtifactType.TECH_NOTE)
+        advanceUntilIdle()
+        assertTrue(vm.uiState.value.artifacts.isEmpty())
+        assertEquals(1, vm.uiState.value.artifactTotal)         // 成果分页才知道该说“还没有成果”还是“没有找到”
+        vm.setType(null)
+        advanceUntilIdle()
+        assertEquals(1, vm.uiState.value.artifacts.size)
+    }
+
+    @Test fun `a filter set while the sheet is open stays after the sheet closes`() = runTest(main.dispatcher) {
+        entry("a", "一", category = "技术")
+        entry("b", "二", category = "生活")
+        val vm = vm()
+        advanceUntilIdle()
+        vm.openFilter()
+        advanceUntilIdle()
+        vm.setFilter(EntryFilters(category = "生活"))
+        vm.closeFilter()
+        advanceUntilIdle()
+        assertFalse(vm.uiState.value.filterOpen)
+        assertEquals(listOf("b"), names(vm))
+        assertEquals(EntryFilters(category = "生活"), vm.uiState.value.filters)
+    }
 }

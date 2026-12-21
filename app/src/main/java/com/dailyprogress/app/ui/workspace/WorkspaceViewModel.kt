@@ -28,7 +28,8 @@ data class WorkspaceUiState(
     val query: String = "",                     // 输入框里的字，马上跟着变
     val filters: EntryFilters = EntryFilters(),
     val rows: List<EntryRow> = emptyList(),     // 记录分页搜过、筛过以后剩下的行
-    val artifacts: List<ArtifactRow> = emptyList(),
+    val artifacts: List<ArtifactRow> = emptyList(),   // 成果分页搜过、筛过以后剩下的行
+    val artifactTotal: Int = 0,                  // 不在回收站里的成果数：决定是“还没有成果”还是“没有找到”
     val type: ArtifactType? = null,             // 成果分页的类型筛选；null 是全部
     val total: Int = 0,                         // 不在回收站里的记录数：决定是“还没有记录”还是“没有找到”
     val categories: List<String> = emptyList(),   // 筛选弹层里可选的
@@ -102,6 +103,7 @@ class WorkspaceViewModel(
         artifacts = if (ctl.tab == WorkspaceTab.ARTIFACTS) WorkspaceFilter.artifacts(src.artifacts, src.search, ctl.type) else emptyList(),
         type = ctl.type,
         total = src.entries.size,
+        artifactTotal = src.artifacts.size,
         categories = src.pickers.categories,
         tags = src.pickers.tags,
         filterOpen = ctl.filterOpen,

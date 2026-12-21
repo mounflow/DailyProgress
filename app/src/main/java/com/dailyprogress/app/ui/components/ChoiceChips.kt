@@ -33,11 +33,19 @@ import com.dailyprogress.app.ui.theme.appColors
 
 /**
  * 一排可以多选的小标签：选中的是浅绿底、绿字、带一个勾，没选中的是灰底。一行放不下就换行。
- * 每一个是可以选中的节点（读屏知道哪个选中了），testTag 是 "chip-{名称}"。
+ * 每一个是可以选中的节点（读屏知道哪个选中了），testTag 默认是 "chip-{名称}"，可以由 [tagFor] 改。
+ * 单选也用它：调用方只放一个选中的，点了谁就把谁当成新的选择。
+ * 放在能横向滑动的行里时排成一行（宽度不受限就不换行）。
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun ChoiceChips(options: List<String>, selected: Set<String>, onToggle: (String) -> Unit, modifier: Modifier = Modifier) {
+fun ChoiceChips(
+    options: List<String>,
+    selected: Set<String>,
+    onToggle: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    tagFor: (String) -> String = { "chip-$it" },
+) {
     val scheme = MaterialTheme.colorScheme
     val app = MaterialTheme.appColors
     FlowRow(modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -50,7 +58,7 @@ fun ChoiceChips(options: List<String>, selected: Set<String>, onToggle: (String)
                     .selectable(selected = on, role = Role.Checkbox, interactionSource = remember { MutableInteractionSource() }, indication = ripple()) {
                         onToggle(name)
                     }
-                    .testTag("chip-$name"),
+                    .testTag(tagFor(name)),
                 contentAlignment = Alignment.Center,
             ) {
                 Row(Modifier.padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {

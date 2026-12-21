@@ -10,8 +10,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -26,9 +26,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -48,17 +50,25 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.dailyprogress.app.domain.model.ArtifactType
 import com.dailyprogress.app.domain.stats.Formatting
+import com.dailyprogress.app.domain.usecase.workspace.ArtifactRow
 import com.dailyprogress.app.domain.usecase.workspace.EntryRow
+import com.dailyprogress.app.domain.workspace.EntryFilters
 import com.dailyprogress.app.domain.workspace.EntryMatcher
+import com.dailyprogress.app.ui.components.AppBottomSheet
 import com.dailyprogress.app.ui.components.AppCard
 import com.dailyprogress.app.ui.components.AppIcons
 import com.dailyprogress.app.ui.components.AppTopBar
+import com.dailyprogress.app.ui.components.ChoiceChips
+import com.dailyprogress.app.ui.components.DatePickerField
 import com.dailyprogress.app.ui.components.EmptyState
 import com.dailyprogress.app.ui.components.FormTextField
 import com.dailyprogress.app.ui.components.GreyTag
 import com.dailyprogress.app.ui.components.HighlightedText
+import com.dailyprogress.app.ui.components.PillButton
 import com.dailyprogress.app.ui.components.PillFab
+import com.dailyprogress.app.ui.components.PillKind
 import com.dailyprogress.app.ui.components.RoundIconButton
 import com.dailyprogress.app.ui.components.SegmentOption
 import com.dailyprogress.app.ui.components.SegmentedControl
@@ -70,10 +80,13 @@ import java.time.ZoneId
 data class WorkspaceActions(
     val onTabChange: (WorkspaceTab) -> Unit = {},
     val onQueryChange: (String) -> Unit = {},
+    val onTypeChange: (ArtifactType?) -> Unit = {},
+    val onFilterChange: (EntryFilters) -> Unit = {},
     val onOpenFilter: () -> Unit = {},
     val onCloseFilter: () -> Unit = {},
     val onClearFilters: () -> Unit = {},
     val onOpenEntry: (Long) -> Unit = {},
+    val onOpenArtifact: (Long) -> Unit = {},
     val onNewEntry: () -> Unit = {},
     val onOpenSettings: () -> Unit = {},
 )
@@ -83,6 +96,7 @@ fun WorkspaceScreen(
     viewModel: WorkspaceViewModel,
     onNewEntry: () -> Unit,
     onOpenEntry: (Long) -> Unit,
+    onOpenArtifact: (Long) -> Unit,
     onOpenSettings: () -> Unit,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -95,10 +109,13 @@ fun WorkspaceScreen(
         actions = WorkspaceActions(
             onTabChange = viewModel::onTabChange,
             onQueryChange = viewModel::onQueryChange,
+            onTypeChange = viewModel::setType,
+            onFilterChange = viewModel::setFilter,
             onOpenFilter = viewModel::openFilter,
             onCloseFilter = viewModel::closeFilter,
             onClearFilters = viewModel::clearFilters,
             onOpenEntry = onOpenEntry,
+            onOpenArtifact = onOpenArtifact,
             onNewEntry = onNewEntry,
             onOpenSettings = onOpenSettings,
         ),
@@ -107,7 +124,8 @@ fun WorkspaceScreen(
 
 /**
  * 工作区首页：顶栏（齿轮进设置）；分段控件“记录 / 成果”；搜索一行（记录分页右边还有筛选按钮）；
- * 记录分页是一张卡片，一行一条记录；右下角绿色胶囊“记录”。
+ * 记录分页是一张卡片，一行一条记录；成果分页先是一排类型小标签，再是一张卡片；右下角绿色胶囊“记录”（只在记录分页）。
+ * 记录分页的筛选弹层从下面弹出来。
  */
 @Composable
 fun WorkspaceContent(state: WorkspaceUiState, actions: WorkspaceActions) {
@@ -142,12 +160,17 @@ fun WorkspaceContent(state: WorkspaceUiState, actions: WorkspaceActions) {
             Spacer(Modifier.height(Dimens.cardGap))
             // 卡片有多高就多高，最高到右下角按钮上面；列表在卡片里面滚
             Box(Modifier.weight(1f, fill = false)) {
-                if (entries) EntriesPane(state, actions)
+                when (state.tab) {
+                    WorkspaceTab.ENTRIES -> EntriesPane(state, actions)
+                    WorkspaceTab.ARTIFACTS -> ArtifactsPane(state, actions)
+                }
             }
             Spacer(Modifier.height(76.dp))
         }
     }
+    if (state.filterOpen) FilterSheet(state, actions)
 }
+
 
 /** 搜索框加（记录分页的）筛选按钮。有筛选条件时按钮右上角有一个绿色圆点；关键词不算 */
 @Composable
@@ -166,6 +189,129 @@ private fun SearchRow(query: String, placeholder: String, onQuery: (String) -> U
                     Box(Modifier.align(Alignment.TopEnd).offset(x = (-6).dp, y = 6.dp).size(6.dp).background(MaterialTheme.colorScheme.primary, CircleShape).testTag("workspace-filter-on"))
                 }
             }
+        }
+    }
+}
+
+/** 成果分页：类型小标签一行（横着滑）；下面是卡片，或者空状态 */
+@Composable
+private fun ArtifactsPane(state: WorkspaceUiState, actions: WorkspaceActions) {
+    if (!state.loaded) return
+    Column(Modifier.fillMaxWidth()) {
+        TypeChips(state.type, actions.onTypeChange)
+        Spacer(Modifier.height(Dimens.cardGap))
+        when {
+            state.artifactTotal == 0 -> EmptyState("还没有成果。和 AI 讨论或整理后的内容可以存成成果。", null, null, Modifier.weight(1f))
+            state.artifacts.isEmpty() -> EmptyState("没有找到匹配的记录", "清除筛选", actions.onClearFilters, Modifier.weight(1f))
+            else -> ArtifactCard(state, actions)
+        }
+    }
+}
+
+/** “全部”加八种类型，横着滑。选中的那个是浅绿的；点“全部”回到全部 */
+@Composable
+private fun TypeChips(type: ArtifactType?, onTypeChange: (ArtifactType?) -> Unit) {
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).testTag("artifact-types")) {
+        ChoiceChips(
+            options = listOf(ALL_TYPES) + ArtifactType.entries.map { it.label },
+            selected = setOf(type?.label ?: ALL_TYPES),
+            onToggle = { label -> onTypeChange(ArtifactType.entries.firstOrNull { it.label == label }) },
+            tagFor = { label -> "artifact-type-" + (ArtifactType.entries.firstOrNull { it.label == label }?.name ?: "ALL") },
+        )
+    }
+}
+
+private const val ALL_TYPES = "全部"
+
+@Composable
+private fun ArtifactCard(state: WorkspaceUiState, actions: WorkspaceActions) {
+    AppCard(Modifier.fillMaxWidth().testTag("artifact-list"), contentPadding = PaddingValues(0.dp)) {
+        LazyColumn(Modifier.fillMaxWidth()) {
+            itemsIndexed(state.artifacts, key = { _, row -> row.artifact.id }) { index, row ->
+                if (index > 0) HorizontalDivider(Modifier.fillMaxWidth(), 1.dp, MaterialTheme.appColors.hairline)
+                ArtifactRowItem(row, state.today, onClick = { actions.onOpenArtifact(row.artifact.id) })
+            }
+        }
+    }
+}
+
+/** 一条成果：标题（一行）；小字“类型 · 保存日期”；有来源记录时再一行“来源 n 条记录”；右边一个箭头 */
+@Composable
+private fun ArtifactRowItem(row: ArtifactRow, today: LocalDate, onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val artifact = row.artifact
+    val date = remember(artifact.updatedAt, today) {
+        Formatting.entryDate(artifact.updatedAt.atZone(ZoneId.systemDefault()).toLocalDate(), today)
+    }
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).testTag("artifact-row-${artifact.id}")
+            .heightIn(min = Dimens.listRowMinHeight).padding(horizontal = Dimens.listRowPaddingH, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(artifact.title, style = MaterialTheme.typography.bodyLarge, color = scheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Spacer(Modifier.height(2.dp))
+            Text("${artifact.type.label} · $date", style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant)
+            if (row.sourceCount > 0) {
+                Spacer(Modifier.height(2.dp))
+                Text("来源 ${row.sourceCount} 条记录", style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant)
+            }
+        }
+        Spacer(Modifier.width(4.dp))
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = scheme.onSurfaceVariant, modifier = Modifier.height(16.dp))
+    }
+}
+
+/**
+ * 记录分页的筛选弹层：分类单选（第一个是“全部”）、标签多选、创建日期的起止；最下面“清除筛选”和“完成”。
+ * 这里不存自己的状态：每点一下就把新的筛选条件交给外面，弹层显示的是外面给回来的。
+ */
+@Composable
+private fun FilterSheet(state: WorkspaceUiState, actions: WorkspaceActions) {
+    val scheme = MaterialTheme.colorScheme
+    val filters = state.filters
+    val change: (EntryFilters) -> Unit = actions.onFilterChange
+    AppBottomSheet("筛选", onDismiss = actions.onCloseFilter, titleTag = "filter-title") {
+        Text("分类", style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant)
+        Spacer(Modifier.height(6.dp))
+        ChoiceChips(
+            options = listOf(ALL_TYPES) + state.categories,
+            selected = setOf(filters.category ?: ALL_TYPES),
+            onToggle = { name -> change(filters.copy(category = if (name == ALL_TYPES) null else name)) },
+            modifier = Modifier.fillMaxWidth(),
+            tagFor = { "filter-category-$it" },
+        )
+        Spacer(Modifier.height(14.dp))
+        Text("标签", style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant)
+        Spacer(Modifier.height(6.dp))
+        if (state.tags.isEmpty()) {
+            Text("还没有标签。记一条的时候可以给它加标签。", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+        } else {
+            ChoiceChips(
+                options = state.tags,
+                selected = filters.tags,
+                onToggle = { name -> change(filters.copy(tags = if (name in filters.tags) filters.tags - name else filters.tags + name)) },
+                modifier = Modifier.fillMaxWidth(),
+                tagFor = { "filter-tag-$it" },
+            )
+        }
+        Spacer(Modifier.height(14.dp))
+        Text("创建日期", style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant)
+        Spacer(Modifier.height(2.dp))
+        Row(Modifier.fillMaxWidth()) {
+            Column(Modifier.weight(1f)) {
+                Text("开始", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+                DatePickerField(filters.from, { change(filters.copy(from = it)) }, tagBase = "filter-from", clearable = true)
+            }
+            Column(Modifier.weight(1f)) {
+                Text("结束", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+                DatePickerField(filters.to, { change(filters.copy(to = it)) }, tagBase = "filter-to", clearable = true)
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            PillButton("清除筛选", actions.onClearFilters, Modifier.weight(1f).testTag("filter-clear"))
+            PillButton("完成", actions.onCloseFilter, Modifier.weight(1f).testTag("filter-done"), PillKind.SOLID)
         }
     }
 }

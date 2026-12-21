@@ -143,6 +143,7 @@ fun AppNavHost(navController: NavHostController, container: AppContainer, modifi
                 viewModel = vm,
                 onNewEntry = { navController.navigate(Routes.entryEdit()) },
                 onOpenEntry = { /* 计划（二）任务 7 接记录详情 */ },
+                onOpenArtifact = { /* 计划（二）任务 11 接成果详情 */ },
                 onOpenSettings = { navController.navigate(Routes.SETTINGS) },
             )
         }

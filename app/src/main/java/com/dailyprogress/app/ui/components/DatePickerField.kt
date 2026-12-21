@@ -25,7 +25,7 @@ import java.time.ZoneOffset
 
 /**
  * 日期字段：左边是日期（“12月19日”），没设置时写“未设置”；点了开日期选择器。clearable 且有日期时，右边多一个“清除”。
- * 标签由外面的 FormRow 写。testTag：date-field（日期本身）、date-clear、date-confirm
+ * 标签由外面的 FormRow 写。testTag："{tagBase}-field"（日期本身）、"{tagBase}-clear"、date-confirm（确认按钮）。一页里有几个时各给一个 tagBase
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -34,11 +34,12 @@ fun DatePickerField(
     onChange: (LocalDate?) -> Unit,
     modifier: Modifier = Modifier,
     clearable: Boolean = false,
+    tagBase: String = "date",
 ) {
     var showPicker by remember { mutableStateOf(false) }
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         // 不留左右内边距：日期的第一个字和上面的标签左对齐
-        TextButton(onClick = { showPicker = true }, modifier = Modifier.testTag("date-field"), contentPadding = PaddingValues(0.dp)) {
+        TextButton(onClick = { showPicker = true }, modifier = Modifier.testTag("$tagBase-field"), contentPadding = PaddingValues(0.dp)) {
             Text(
                 if (date == null) "未设置" else Formatting.dateLabel(date),
                 style = MaterialTheme.typography.bodyMedium,
@@ -46,7 +47,7 @@ fun DatePickerField(
             )
         }
         if (clearable && date != null) {
-            TextButton(onClick = { onChange(null) }, modifier = Modifier.testTag("date-clear")) { Text("清除", color = MaterialTheme.colorScheme.primary) }
+            TextButton(onClick = { onChange(null) }, modifier = Modifier.testTag("$tagBase-clear")) { Text("清除", color = MaterialTheme.colorScheme.primary) }
         }
     }
     if (showPicker) {
