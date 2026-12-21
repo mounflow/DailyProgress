@@ -1,6 +1,8 @@
 package com.dailyprogress.app.di
 
 import com.dailyprogress.app.data.db.AppDatabase
+import com.dailyprogress.app.data.export.BackupCodec
+import com.dailyprogress.app.data.export.BackupStoreImpl
 import com.dailyprogress.app.data.repository.ArtifactRepositoryImpl
 import com.dailyprogress.app.data.repository.ConversationRepositoryImpl
 import com.dailyprogress.app.data.repository.PlanRepositoryImpl
@@ -23,6 +25,7 @@ import com.dailyprogress.app.domain.usecase.today.ManageTasks
 import com.dailyprogress.app.domain.usecase.workspace.FindRelated
 import com.dailyprogress.app.domain.usecase.workspace.ObserveEntryDetail
 import com.dailyprogress.app.domain.usecase.workspace.ObserveWorkspace
+import com.dailyprogress.app.domain.usecase.settings.BackupUseCases
 import com.dailyprogress.app.domain.usecase.today.ObserveDay
 import com.dailyprogress.app.domain.usecase.today.RecordProgress
 import com.dailyprogress.app.domain.usecase.workspace.TrashUseCases
@@ -33,6 +36,7 @@ import com.dailyprogress.app.ui.plans.StageGoalViewModel
 import com.dailyprogress.app.ui.stats.StatsViewModel
 import com.dailyprogress.app.ui.today.TodayViewModel
 import com.dailyprogress.app.ui.workspace.EntryDetailViewModel
+import com.dailyprogress.app.ui.settings.DataViewModel
 import com.dailyprogress.app.ui.settings.TrashViewModel
 import com.dailyprogress.app.ui.workspace.EntryEditorViewModel
 import com.dailyprogress.app.ui.workspace.RelatedViewModel
@@ -84,6 +88,9 @@ class AppContainer(
 
     val trashUseCases = TrashUseCases(workspaceRepository, artifactRepository, clock)
     fun trashViewModel(): TrashViewModel = TrashViewModel(trashUseCases)
+
+    val backupUseCases = BackupUseCases(BackupStoreImpl(database, clock), BackupCodec)
+    fun dataViewModel(): DataViewModel = DataViewModel(backupUseCases)
 
     /** 应用一启动就要做、又不该挡着界面的事在这里跑。一个任务出错不带塌别的任务 */
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)

@@ -27,7 +27,6 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.dailyprogress.app.di.AppContainer
-import com.dailyprogress.app.ui.placeholder.PlaceholderScreen
 import com.dailyprogress.app.ui.stats.StatsScreen
 import com.dailyprogress.app.ui.stats.StatsViewModel
 import com.dailyprogress.app.ui.plans.PlanDetailScreen
@@ -43,6 +42,10 @@ import com.dailyprogress.app.ui.today.TodayViewModel
 import com.dailyprogress.app.ui.workspace.EntryEditorScreen
 import com.dailyprogress.app.ui.workspace.EntryDetailScreen
 import com.dailyprogress.app.ui.workspace.EntryDetailViewModel
+import com.dailyprogress.app.ui.settings.AboutScreen
+import com.dailyprogress.app.ui.settings.DataScreen
+import com.dailyprogress.app.ui.settings.DataViewModel
+import com.dailyprogress.app.ui.settings.SettingsScreen
 import com.dailyprogress.app.ui.settings.TrashScreen
 import com.dailyprogress.app.ui.settings.TrashViewModel
 import com.dailyprogress.app.ui.workspace.EntryEditorViewModel
@@ -196,11 +199,20 @@ fun AppNavHost(navController: NavHostController, container: AppContainer, modifi
             TrashScreen(viewModel = vm, onBack = { navController.popBackStack() })
         }
         composable(Routes.SETTINGS) {
-            // 计划（三）换成设置页面
-            PlaceholderScreen(
-                title = "设置", text = "AI 服务、数据与关于将在后续版本提供。", tag = "page-settings",
+            SettingsScreen(
                 onBack = { navController.popBackStack() },
+                // 计划（三）接“AI 服务”
+                onOpenAi = { },
+                onOpenData = { navController.navigate(Routes.SETTINGS_DATA) },
+                onOpenAbout = { navController.navigate(Routes.SETTINGS_ABOUT) },
             )
+        }
+        composable(Routes.SETTINGS_DATA) {
+            val vm: DataViewModel = viewModel(factory = viewModelFactory { initializer { container.dataViewModel() } })
+            DataScreen(viewModel = vm, onBack = { navController.popBackStack() }, onOpenTrash = { navController.navigate(Routes.TRASH) })
+        }
+        composable(Routes.SETTINGS_ABOUT) {
+            AboutScreen(onBack = { navController.popBackStack() })
         }
     }
 }

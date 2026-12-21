@@ -24,7 +24,6 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -51,6 +50,7 @@ import com.dailyprogress.app.domain.workspace.EntryHits
 import com.dailyprogress.app.domain.workspace.RelatedEntry
 import com.dailyprogress.app.ui.components.AppCard
 import com.dailyprogress.app.ui.components.AppTopBar
+import com.dailyprogress.app.ui.components.Chevron
 import com.dailyprogress.app.ui.components.MiniTag
 import com.dailyprogress.app.ui.theme.Dimens
 import com.dailyprogress.app.ui.theme.appColors
@@ -136,7 +136,7 @@ private fun CandidateRow(candidate: RelatedEntry, checked: Boolean, checkable: B
             }
         }
         Spacer(Modifier.width(8.dp))
-        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.height(16.dp))
+        Chevron()
     }
 }
 

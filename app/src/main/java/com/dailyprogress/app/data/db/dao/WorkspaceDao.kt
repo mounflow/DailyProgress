@@ -21,4 +21,9 @@ interface WorkspaceDao {
     @Query("DELETE FROM workspace_entry WHERE deleted_at IS NOT NULL AND deleted_at < :before") suspend fun deleteOlderThan(before: Long): Int
     @Query("DELETE FROM workspace_entry WHERE deleted_at IS NOT NULL") suspend fun deleteAllTrash(): Int
     @Query("SELECT DISTINCT category FROM workspace_entry WHERE deleted_at IS NULL AND category IS NOT NULL ORDER BY category") fun observeCategories(): Flow<List<String>>
+
+    // 备份用的：整表读（含回收站里的）、整表删、整表写
+    @Query("SELECT * FROM workspace_entry ORDER BY id") suspend fun all(): List<WorkspaceEntryEntity>
+    @Query("DELETE FROM workspace_entry") suspend fun deleteAll()
+    @Insert suspend fun insertAll(entries: List<WorkspaceEntryEntity>)
 }

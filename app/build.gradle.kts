@@ -27,6 +27,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true          // 关于页显示版本号（BuildConfig.VERSION_NAME）
     }
     testOptions {
         unitTests.isIncludeAndroidResources = true

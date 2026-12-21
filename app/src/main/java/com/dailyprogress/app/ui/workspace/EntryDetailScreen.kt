@@ -20,8 +20,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -49,6 +47,7 @@ import com.dailyprogress.app.domain.workspace.EntryMarkdown
 import com.dailyprogress.app.domain.workspace.EntryHits
 import com.dailyprogress.app.ui.components.AppCard
 import com.dailyprogress.app.ui.components.AppTopBar
+import com.dailyprogress.app.ui.components.Chevron
 import com.dailyprogress.app.ui.components.ConfirmDialog
 import com.dailyprogress.app.ui.components.GreyTag
 import com.dailyprogress.app.ui.components.MiniTag
@@ -286,9 +285,6 @@ private fun LinkRow(tag: String, title: String, line: String, onClick: () -> Uni
         Chevron()
     }
 }
-
-@Composable
-private fun Chevron() = Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.height(16.dp))
 
 private fun day(at: Instant, today: LocalDate): String = day(at.atZone(ZoneId.systemDefault()).toLocalDate(), today)
 private fun day(date: LocalDate, today: LocalDate): String = Formatting.entryDate(date, today)

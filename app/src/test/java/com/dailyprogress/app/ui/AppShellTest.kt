@@ -11,6 +11,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.core.graphics.Insets
@@ -50,6 +51,27 @@ class AppShellTest {
         compose.onNodeWithTag("page-stats").assertIsDisplayed()
         compose.onNodeWithTag("tab-today").performClick()
         compose.onNodeWithTag("page-today").assertIsDisplayed()
+    }
+
+    @Test fun `settings leads to data and about and back`() {
+        compose.onNodeWithContentDescription("设置").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("settings-data").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("还没有配置").assertIsDisplayed()
+        compose.onNodeWithTag("settings-data").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("data-trash").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("page-data").assertIsDisplayed()
+        compose.onNodeWithTag("data-trash").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("回收站是空的").fetchSemanticsNodes().isNotEmpty() }   // 回收站读完才说话
+        compose.onNodeWithTag("page-trash").assertIsDisplayed()
+        compose.onNodeWithContentDescription("返回").performClick()
+        compose.onNodeWithTag("page-data").assertIsDisplayed()
+        compose.onNodeWithContentDescription("返回").performClick()
+        compose.onNodeWithTag("settings-about").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("page-about").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("日拱一卒").assertIsDisplayed()
+        compose.onNodeWithContentDescription("返回").performClick()
+        compose.onNodeWithTag("page-settings").assertIsDisplayed()
+        compose.onNodeWithTag("tab-today").assertDoesNotExist()
     }
 
     @Test fun `the settings icon opens the settings page without the tabs`() {

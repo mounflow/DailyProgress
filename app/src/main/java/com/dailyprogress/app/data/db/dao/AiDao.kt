@@ -28,4 +28,16 @@ interface AiDao {
     @Insert suspend fun insertMessage(message: AiMessageEntity): Long
     @Query("SELECT * FROM ai_conversation WHERE entry_id = :entryId ORDER BY updated_at DESC, id DESC") fun observeConversationsOf(entryId: Long): Flow<List<AiConversationEntity>>
     @Query("SELECT * FROM ai_message WHERE conversation_id IN (SELECT id FROM ai_conversation WHERE entry_id = :entryId) ORDER BY id") fun observeMessagesOf(entryId: Long): Flow<List<AiMessageEntity>>
+
+    // 备份用的：整表读（成果含回收站里的）、整表删、整表写；还有按 id 取一条消息
+    @Query("SELECT * FROM ai_message WHERE id = :id") suspend fun message(id: Long): AiMessageEntity?
+    @Query("SELECT * FROM ai_artifact ORDER BY id") suspend fun allArtifacts(): List<AiArtifactEntity>
+    @Query("SELECT * FROM ai_conversation ORDER BY id") suspend fun allConversations(): List<AiConversationEntity>
+    @Query("SELECT * FROM ai_message ORDER BY id") suspend fun allMessages(): List<AiMessageEntity>
+    @Query("DELETE FROM ai_artifact") suspend fun deleteAllArtifacts()
+    @Query("DELETE FROM ai_conversation") suspend fun deleteAllConversations()
+    @Query("DELETE FROM ai_message") suspend fun deleteAllMessages()
+    @Insert suspend fun insertArtifacts(artifacts: List<AiArtifactEntity>)
+    @Insert suspend fun insertConversations(conversations: List<AiConversationEntity>)
+    @Insert suspend fun insertMessages(messages: List<AiMessageEntity>)
 }

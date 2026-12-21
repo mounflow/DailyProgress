@@ -15,6 +15,8 @@ object Routes {
     const val ENTRY_RELATED = "workspace/related/{entryId}" // 找相关记录；参数 entryId: Long
     const val TRASH = "settings/recycle-bin"              // 回收站
     const val SETTINGS = "settings"
+    const val SETTINGS_DATA = "settings/data"              // 数据：导出、导入、回收站
+    const val SETTINGS_ABOUT = "settings/about"
 
     fun planDetail(planId: Long): String = "plans/detail/$planId"
     fun planEdit(planId: Long): String = "plans/edit/$planId"

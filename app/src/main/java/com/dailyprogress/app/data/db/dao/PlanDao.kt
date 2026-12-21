@@ -18,4 +18,12 @@ interface PlanDao {
     @Query("SELECT * FROM plan_revision WHERE plan_id = :planId ORDER BY effective_from, id") suspend fun revisions(planId: Long): List<PlanRevisionEntity>
     @Query("SELECT * FROM plan_revision ORDER BY plan_id, effective_from, id") fun observeAllRevisions(): Flow<List<PlanRevisionEntity>>
     @Insert suspend fun insertRevision(revision: PlanRevisionEntity): Long
+
+    // 备份用的：整表读、整表删、整表写
+    @Query("SELECT * FROM plan ORDER BY id") suspend fun all(): List<PlanEntity>
+    @Query("SELECT * FROM plan_revision ORDER BY id") suspend fun allRevisions(): List<PlanRevisionEntity>
+    @Query("DELETE FROM plan") suspend fun deleteAll()
+    @Query("DELETE FROM plan_revision") suspend fun deleteAllRevisions()
+    @Insert suspend fun insertAll(plans: List<PlanEntity>)
+    @Insert suspend fun insertRevisions(revisions: List<PlanRevisionEntity>)
 }

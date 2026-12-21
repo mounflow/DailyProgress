@@ -17,4 +17,9 @@ interface TaskDao {
     @Query("DELETE FROM task WHERE id = :id") suspend fun delete(id: Long)
     @Query("SELECT * FROM task ORDER BY date, position, id") fun observeAll(): Flow<List<TaskEntity>>
     @Query("SELECT COALESCE(MAX(position), -1) FROM task WHERE date = :date") suspend fun maxPosition(date: Long): Int
+
+    // 备份用的：整表读、整表删、整表写
+    @Query("SELECT * FROM task ORDER BY id") suspend fun all(): List<TaskEntity>
+    @Query("DELETE FROM task") suspend fun deleteAll()
+    @Insert suspend fun insertAll(tasks: List<TaskEntity>)
 }
