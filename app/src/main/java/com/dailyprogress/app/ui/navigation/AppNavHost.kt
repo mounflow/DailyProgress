@@ -41,6 +41,8 @@ import com.dailyprogress.app.ui.plans.StageGoalViewModel
 import com.dailyprogress.app.ui.today.TodayScreen
 import com.dailyprogress.app.ui.today.TodayViewModel
 import com.dailyprogress.app.ui.workspace.EntryEditorScreen
+import com.dailyprogress.app.ui.workspace.EntryDetailScreen
+import com.dailyprogress.app.ui.workspace.EntryDetailViewModel
 import com.dailyprogress.app.ui.workspace.EntryEditorViewModel
 import com.dailyprogress.app.ui.workspace.WorkspaceScreen
 import com.dailyprogress.app.ui.workspace.WorkspaceViewModel
@@ -142,7 +144,7 @@ fun AppNavHost(navController: NavHostController, container: AppContainer, modifi
             WorkspaceScreen(
                 viewModel = vm,
                 onNewEntry = { navController.navigate(Routes.entryEdit()) },
-                onOpenEntry = { /* 计划（二）任务 7 接记录详情 */ },
+                onOpenEntry = { navController.navigate(Routes.entryDetail(it)) },
                 onOpenArtifact = { /* 计划（二）任务 11 接成果详情 */ },
                 onOpenSettings = { navController.navigate(Routes.SETTINGS) },
             )
@@ -155,6 +157,21 @@ fun AppNavHost(navController: NavHostController, container: AppContainer, modifi
             arguments = listOf(navArgument("entryId") { type = NavType.LongType }),
         ) { entry ->
             EntryEditorRoute(requireNotNull(entry.arguments).getLong("entryId"), container, onDone = { navController.popBackStack() })
+        }
+        composable(
+            Routes.ENTRY_DETAIL,
+            arguments = listOf(navArgument("entryId") { type = NavType.LongType }),
+        ) { entry ->
+            val entryId = requireNotNull(entry.arguments).getLong("entryId")
+            val vm: EntryDetailViewModel = viewModel(factory = viewModelFactory { initializer { container.entryDetailViewModel(entryId) } })
+            EntryDetailScreen(
+                viewModel = vm,
+                onBack = { navController.popBackStack() },
+                onEdit = { navController.navigate(Routes.entryEdit(entryId)) },
+                onOpenEntry = { navController.navigate(Routes.entryDetail(it)) },
+                onOpenArtifact = { /* 计划（二）任务 11 接成果详情 */ },
+                onOpenConversation = { /* 计划（三）接对话 */ },
+            )
         }
         composable(Routes.SETTINGS) {
             // 计划（三）换成设置页面

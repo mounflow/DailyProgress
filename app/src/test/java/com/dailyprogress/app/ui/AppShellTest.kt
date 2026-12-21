@@ -31,6 +31,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import java.time.Instant
 import java.time.LocalDate
 
 @RunWith(RobolectricTestRunner::class)
@@ -124,6 +125,21 @@ class AppShellTest {
         compose.onNodeWithContentDescription("返回").performClick()
         // 离开新建页前会把草稿写进设置文件：那是真正的磁盘读写，要等一下
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("page-workspace").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("page-workspace").assertIsDisplayed()
+    }
+
+    @Test fun `a workspace row opens its entry`() {
+        val container = (compose.activity.application as DailyProgressApp).container
+        val id = runBlocking {
+            container.workspaceRepository.save(com.dailyprogress.app.domain.model.WorkspaceEntry(title = "一条记录", content = "正文", createdAt = Instant.now(), updatedAt = Instant.now()))
+        }
+        compose.onNodeWithTag("tab-workspace").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("entry-row-$id").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("entry-row-$id").performClick()
+        compose.onNodeWithTag("page-entry-detail").assertIsDisplayed()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("detail-edit").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("tab-workspace").assertDoesNotExist()
+        compose.onNodeWithContentDescription("返回").performClick()
         compose.onNodeWithTag("page-workspace").assertIsDisplayed()
     }
 
