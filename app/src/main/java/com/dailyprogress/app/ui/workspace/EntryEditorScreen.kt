@@ -155,12 +155,15 @@ fun EntryEditorContent(state: EntryEditorUiState, actions: EntryEditorActions) {
                         "$count / ${EntryRules.MAX_CONTENT}",
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.testTag("entry-count"),
+                        modifier = Modifier.padding(start = Dimens.listRowPaddingH).testTag("entry-count"),
                     )
                 }
                 state.problem?.let {
                     Spacer(Modifier.height(6.dp))
-                    Text(it, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("entry-problem"))
+                    Text(
+                        it, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.padding(start = Dimens.listRowPaddingH).testTag("entry-problem"),
+                    )
                 }
             }
             Spacer(Modifier.height(10.dp))
@@ -198,7 +201,7 @@ fun EntryEditorContent(state: EntryEditorUiState, actions: EntryEditorActions) {
     }
 }
 
-/** 正文：多行，占满给它的地方；打开时光标在这里、键盘弹出来 */
+/** 正文：多行，占满给它的地方；打开时光标在这里、键盘弹出来。左右缩进 12dp：标题的字在输入框里也是缩进这么多，两列字对得齐 */
 @Composable
 private fun EntryBody(content: String, onContentChange: (String) -> Unit, modifier: Modifier = Modifier) {
     val focus = remember { FocusRequester() }
@@ -211,7 +214,7 @@ private fun EntryBody(content: String, onContentChange: (String) -> Unit, modifi
     ControlledTextField(
         content,
         onContentChange,
-        modifier.fillMaxWidth().focusRequester(focus).testTag("entry-content"),
+        modifier.fillMaxWidth().focusRequester(focus).testTag("entry-content").padding(horizontal = Dimens.listRowPaddingH),
         textStyle = style,
         singleLine = false,
         decorationBox = { innerTextField ->

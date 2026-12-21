@@ -152,6 +152,20 @@ class EntryEditorScreenTest {
         assertEquals(1, r.save)
     }
 
+    @Test fun `the body lines up with the title text`() {
+        show(state())
+        // 标题的字在输入框里缩进了 12dp；正文没有框，自己缩进同样的量，两列字才对得齐
+        val titleLeft = compose.onNodeWithText("标题（可选）", useUnmergedTree = true).getBoundsInRoot().left
+        assertEquals(titleLeft, compose.onNodeWithText("写点什么……", useUnmergedTree = true).getBoundsInRoot().left)
+    }
+
+    @Test fun `the count and the reason line up with the title text`() {
+        show(state(content = "字".repeat(18000), problem = "写点内容再保存"))
+        val titleLeft = compose.onNodeWithText("标题（可选）", useUnmergedTree = true).getBoundsInRoot().left
+        assertEquals(titleLeft, compose.onNodeWithText("18000 / 20000").getBoundsInRoot().left)
+        assertEquals(titleLeft, compose.onNodeWithText("写点内容再保存").getBoundsInRoot().left)
+    }
+
     @Test fun `no character count is shown far from the limit`() {
         show(state(content = "字".repeat(17999)))
         compose.onNodeWithTag("entry-count").assertDoesNotExist()
