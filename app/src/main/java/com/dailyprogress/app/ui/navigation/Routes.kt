@@ -13,6 +13,7 @@ object Routes {
     const val ENTRY_EDIT = "workspace/edit/{entryId}"      // 编辑记录；参数 entryId: Long
     const val ENTRY_DETAIL = "workspace/entry/{entryId}"   // 记录详情；参数 entryId: Long
     const val ENTRY_RELATED = "workspace/related/{entryId}" // 找相关记录；参数 entryId: Long
+    const val ARTIFACT_DETAIL = "workspace/artifact/{artifactId}" // 成果详情；参数 artifactId: Long
     const val TRASH = "settings/recycle-bin"              // 回收站
     const val SETTINGS = "settings"
     const val SETTINGS_DATA = "settings/data"              // 数据：导出、导入、回收站
@@ -24,4 +25,5 @@ object Routes {
     fun entryEdit(entryId: Long? = null): String = if (entryId == null) ENTRY_NEW else "workspace/edit/$entryId"
     fun entryDetail(entryId: Long): String = "workspace/entry/$entryId"
     fun entryRelated(entryId: Long): String = "workspace/related/$entryId"
+    fun artifactDetail(artifactId: Long): String = "workspace/artifact/$artifactId"
 }

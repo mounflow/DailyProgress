@@ -6,6 +6,7 @@ import com.dailyprogress.app.di.AppContainer
 import com.dailyprogress.app.domain.model.WorkspaceEntry
 import com.dailyprogress.app.domain.repository.BackupStore
 import com.dailyprogress.app.domain.usecase.settings.BackupUseCases
+import com.dailyprogress.app.domain.usecase.workspace.ExportWorkspace
 import com.dailyprogress.app.testutil.MainDispatcherRule
 import com.dailyprogress.app.testutil.MutableClock
 import com.dailyprogress.app.testutil.createTestContainer
@@ -37,7 +38,8 @@ class DataViewModelTest {
     }
     @After fun tearDown() { container.close() }
 
-    private fun vm(backing: BackupStore = store) = DataViewModel(BackupUseCases(backing, BackupCodec))
+    private fun vm(backing: BackupStore = store) =
+        DataViewModel(BackupUseCases(backing, BackupCodec), ExportWorkspace(container.workspaceRepository, container.artifactRepository))
 
     private suspend fun seedEntry(title: String): Long {
         val now = clock.instant()
@@ -56,6 +58,29 @@ class DataViewModelTest {
         assertTrue(text.contains("\"schemaVersion\": 1"))
         assertEquals(listOf("C语言笔记"), BackupCodec.decode(text)!!.entries.map { it.title })
         assertNull(vm().uiState.value.message)                                  // 导出本身不弹提示，写完文件才算
+    }
+
+    @Test fun `exporting markdown writes a zip with one file per entry`() = runTest(main.dispatcher) {
+        val first = seedEntry("C语言笔记")
+        seedEntry("周末爬山")
+        val now = clock.instant()
+        container.artifactRepository.save(
+            com.dailyprogress.app.domain.model.Artifact(title = "输入框的取舍", content = "# 正文", type = com.dailyprogress.app.domain.model.ArtifactType.TECH_NOTE, sourceEntryIds = listOf(first), createdAt = now, updatedAt = now),
+        )
+        val out = ByteArrayOutputStream()
+        vm().exportMarkdownTo(out)
+        val files = LinkedHashMap<String, String>()
+        java.util.zip.ZipInputStream(ByteArrayInputStream(out.toByteArray())).use { zip ->
+            while (true) {
+                val entry = zip.nextEntry ?: break
+                files[entry.name] = zip.readBytes().toString(Charsets.UTF_8)
+                zip.closeEntry()
+            }
+        }
+        assertEquals(2, files.size)
+        assertEquals("周末爬山", files["${clock.instant().atZone(java.time.ZoneId.systemDefault()).toLocalDate()} 周末爬山.md"]!!.lines().first().removePrefix("# "))
+        assertTrue(files.values.first { "C语言笔记" in it }.contains("# C语言笔记"))
+        assertTrue(files.values.first { "C语言笔记" in it }.contains("## 技术笔记：输入框的取舍"))
     }
 
     @Test fun `a good file imports and says so`() = runTest(main.dispatcher) {

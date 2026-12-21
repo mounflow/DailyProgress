@@ -13,6 +13,7 @@ import java.time.format.DateTimeFormatter
 object EntryMarkdown {
     private val TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
     private val FORBIDDEN: Regex = Regex("[\\\\/:*?\"<>|]")
+    private val DAY: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd")
     private val BLANKS: Regex = Regex("\\s+")
 
     fun render(entry: WorkspaceEntry, artifacts: List<Artifact>, zone: ZoneId = ZoneId.systemDefault()): String = buildString {
@@ -42,16 +43,20 @@ object EntryMarkdown {
      */
     fun fileName(entry: WorkspaceEntry, zone: ZoneId = ZoneId.systemDefault()): String {
         val title = EntryRules.cleanLine(entry.title)?.let(::safeName)?.ifEmpty { null } ?: "记录 ${entry.id}"
-        return fit("${entry.createdAt.atZone(zone).toLocalDate()} $title") + ".md"
+        return fit("${day(entry.createdAt, zone)} $title") + ".md"
     }
 
-    private fun time(at: java.time.Instant, zone: ZoneId): String = TIME.format(at.atZone(zone))
+    internal fun time(at: java.time.Instant, zone: ZoneId): String = TIME.format(at.atZone(zone))
 
-    private fun safeName(title: String): String =
+    /** 创建那天，2026-12-19 */
+    internal fun day(at: java.time.Instant, zone: ZoneId): String = DAY.format(at.atZone(zone))
+
+    /** 去掉文件名里不许有的字符，空白折成一个空格，再去掉首尾的点和空格 */
+    internal fun safeName(title: String): String =
         title.replace(BLANKS, " ").replace(FORBIDDEN, "").trim(' ', '.')
 
     /** 太长就从后面截，不把一个 emoji 切成两半；给“.md”留出地方 */
-    private fun fit(name: String): String {
+    internal fun fit(name: String): String {
         val limit = MAX_NAME_BYTES - ".md".length
         if (name.toByteArray(Charsets.UTF_8).size <= limit) return name
         var end = name.length

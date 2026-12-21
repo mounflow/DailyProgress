@@ -53,6 +53,30 @@ class AppShellTest {
         compose.onNodeWithTag("page-today").assertIsDisplayed()
     }
 
+    @Test fun `an artifact row opens the artifact`() {
+        val container = (compose.activity.application as DailyProgressApp).container
+        val now = Instant.now()
+        val entryId = runBlocking {
+            val id = container.workspaceRepository.save(com.dailyprogress.app.domain.model.WorkspaceEntry(title = "C语言笔记", content = "malloc", createdAt = now, updatedAt = now))
+            container.artifactRepository.save(
+                com.dailyprogress.app.domain.model.Artifact(title = "输入框的取舍", content = "# 正文", type = com.dailyprogress.app.domain.model.ArtifactType.TECH_NOTE, sourceEntryIds = listOf(id), createdAt = now, updatedAt = now),
+            )
+            id
+        }
+        compose.onNodeWithTag("tab-workspace").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("entry-row-$entryId").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("workspace-tab-artifacts").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("artifact-row-1").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("artifact-row-1").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("artifact-source-$entryId").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("page-artifact").assertIsDisplayed()
+        compose.onNodeWithText("输入框的取舍").assertIsDisplayed()
+        compose.onNodeWithText("来源：1 条记录").assertIsDisplayed()
+        compose.onNodeWithTag("artifact-source-$entryId").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("detail-name").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("C语言笔记").assertIsDisplayed()
+    }
+
     @Test fun `settings leads to data and about and back`() {
         compose.onNodeWithContentDescription("设置").performClick()
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("settings-data").fetchSemanticsNodes().isNotEmpty() }

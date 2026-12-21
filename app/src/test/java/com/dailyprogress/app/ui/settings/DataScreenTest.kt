@@ -84,8 +84,8 @@ class DataScreenTest {
         assertEquals(1, r.exportJson)
         assertEquals(1, r.import)
         assertEquals(1, r.trash)
-        compose.onNodeWithTag("data-export-markdown").assertIsDisplayed().assertIsNotEnabled()       // 任务 11 才接上
-        assertEquals(0, r.exportMarkdown)
+        compose.onNodeWithTag("data-export-markdown").assertIsDisplayed().assertIsEnabled().performClick()
+        assertEquals(1, r.exportMarkdown)
         compose.onNodeWithContentDescription("返回").performClick()
         assertEquals(1, r.back)
         compose.onNodeWithTag("data-message").assertDoesNotExist()

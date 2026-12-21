@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.dailyprogress.app.domain.usecase.settings.BackupUseCases
 import com.dailyprogress.app.domain.usecase.settings.ImportResult
+import com.dailyprogress.app.domain.usecase.workspace.ExportWorkspace
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
@@ -26,19 +27,28 @@ data class DataUiState(
     val busy: Boolean = false,                // 正在导入
 )
 
-class DataViewModel(private val backups: BackupUseCases) : ViewModel() {
+class DataViewModel(
+    private val backups: BackupUseCases,
+    private val workspace: ExportWorkspace,
+) : ViewModel() {
     private val _uiState = MutableStateFlow(DataUiState())
     val uiState: StateFlow<DataUiState> = _uiState
 
     fun messageShown() = _uiState.update { it.copy(message = null) }
 
-    /** 文件写完了才说“已导出”（写不出去的时侯文件那边的函数什么都不做，这里也不说） */
+    /** 文件写完了才说“已导出”（写不出去的时候文件那边的函数什么都不做，这里也不说） */
     fun exported() = _uiState.update { it.copy(message = DataMessage.EXPORTED) }
 
     /** 把全部数据写进这个流。写不出去抛 IOException，交给调用的一方 */
     suspend fun exportJsonTo(out: OutputStream) {
         _uiState.update { it.copy(message = null) }
         backups.exportJson(out)
+    }
+
+    /** 把整个工作区写成一个 ZIP。写不出去抛 IOException，交给调用的一方 */
+    suspend fun exportMarkdownTo(out: OutputStream) {
+        _uiState.update { it.copy(message = null) }
+        workspace.writeZip(out)
     }
 
     fun requestImport() = _uiState.update { it.copy(confirmImport = true) }

@@ -58,6 +58,7 @@ data class DataActions(
 )
 
 private const val JSON = "application/json"
+private const val ZIP = "application/zip"
 private const val DISABLED = 0.4f
 
 @Composable
@@ -72,6 +73,9 @@ fun DataScreen(viewModel: DataViewModel, onBack: () -> Unit, onOpenTrash: () -> 
     val createJson = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(JSON)) { uri ->
         if (uri != null) scope.launch { if (writeDocument(context, uri) { viewModel.exportJsonTo(it) }) viewModel.exported() }
     }
+    val createZip = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(ZIP)) { uri ->
+        if (uri != null) scope.launch { if (writeDocument(context, uri) { viewModel.exportMarkdownTo(it) }) viewModel.exported() }
+    }
     val openDocument = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             picked = uri
@@ -84,7 +88,7 @@ fun DataScreen(viewModel: DataViewModel, onBack: () -> Unit, onOpenTrash: () -> 
         DataActions(
             onBack = onBack,
             onExportJson = { createJson.launch("日拱一卒-备份-${LocalDate.now()}.json") },
-            onExportMarkdown = { /* 计划（二）任务 11 接上 */ },
+            onExportMarkdown = { createZip.launch("日拱一卒-工作区-${LocalDate.now()}.zip") },
             onImport = { openDocument.launch(arrayOf(JSON, "text/plain", "application/octet-stream", "text/*")) },
             onOpenTrash = onOpenTrash,
             onCancelImport = viewModel::cancelImport,
@@ -119,8 +123,7 @@ fun DataContent(state: DataUiState, actions: DataActions) {
             AppCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(0.dp)) {
                 DataRow("导出全部数据", "计划、进度、记录、成果和对话", "data-export-json", !state.busy, actions.onExportJson)
                 Hairline()
-                // 任务 11 接上之前是置灰的
-                DataRow("导出工作区 Markdown", "每条记录一个文件，打成一个压缩包", "data-export-markdown", false, actions.onExportMarkdown)
+                DataRow("导出工作区 Markdown", "每条记录一个文件，打成一个压缩包", "data-export-markdown", !state.busy, actions.onExportMarkdown)
                 Hairline()
                 DataRow("导入数据", "用备份文件换掉现在的全部数据", "data-import", !state.busy, actions.onImport)
                 Hairline()

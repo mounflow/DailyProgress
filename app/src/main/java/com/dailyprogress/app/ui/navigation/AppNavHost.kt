@@ -40,6 +40,8 @@ import com.dailyprogress.app.ui.plans.StageGoalViewModel
 import com.dailyprogress.app.ui.today.TodayScreen
 import com.dailyprogress.app.ui.today.TodayViewModel
 import com.dailyprogress.app.ui.workspace.EntryEditorScreen
+import com.dailyprogress.app.ui.workspace.ArtifactScreen
+import com.dailyprogress.app.ui.workspace.ArtifactViewModel
 import com.dailyprogress.app.ui.workspace.EntryDetailScreen
 import com.dailyprogress.app.ui.workspace.EntryDetailViewModel
 import com.dailyprogress.app.ui.settings.AboutScreen
@@ -152,7 +154,7 @@ fun AppNavHost(navController: NavHostController, container: AppContainer, modifi
                 viewModel = vm,
                 onNewEntry = { navController.navigate(Routes.entryEdit()) },
                 onOpenEntry = { navController.navigate(Routes.entryDetail(it)) },
-                onOpenArtifact = { /* 计划（二）任务 11 接成果详情 */ },
+                onOpenArtifact = { navController.navigate(Routes.artifactDetail(it)) },
                 onOpenSettings = { navController.navigate(Routes.SETTINGS) },
             )
         }
@@ -176,7 +178,7 @@ fun AppNavHost(navController: NavHostController, container: AppContainer, modifi
                 onBack = { navController.popBackStack() },
                 onEdit = { navController.navigate(Routes.entryEdit(entryId)) },
                 onOpenEntry = { navController.navigate(Routes.entryDetail(it)) },
-                onOpenArtifact = { /* 计划（二）任务 11 接成果详情 */ },
+                onOpenArtifact = { navController.navigate(Routes.artifactDetail(it)) },
                 onOpenConversation = { /* 计划（三）接对话 */ },
                 onFindRelated = { navController.navigate(Routes.entryRelated(entryId)) },
             )
@@ -188,6 +190,18 @@ fun AppNavHost(navController: NavHostController, container: AppContainer, modifi
             val entryId = requireNotNull(entry.arguments).getLong("entryId")
             val vm: RelatedViewModel = viewModel(factory = viewModelFactory { initializer { container.relatedViewModel(entryId) } })
             RelatedScreen(
+                viewModel = vm,
+                onBack = { navController.popBackStack() },
+                onOpenEntry = { navController.navigate(Routes.entryDetail(it)) },
+            )
+        }
+        composable(
+            Routes.ARTIFACT_DETAIL,
+            arguments = listOf(navArgument("artifactId") { type = NavType.LongType }),
+        ) { entry ->
+            val artifactId = requireNotNull(entry.arguments).getLong("artifactId")
+            val vm: ArtifactViewModel = viewModel(factory = viewModelFactory { initializer { container.artifactViewModel(artifactId) } })
+            ArtifactScreen(
                 viewModel = vm,
                 onBack = { navController.popBackStack() },
                 onOpenEntry = { navController.navigate(Routes.entryDetail(it)) },

@@ -22,7 +22,9 @@ import com.dailyprogress.app.domain.usecase.plan.ObserveStageGoal
 import com.dailyprogress.app.domain.usecase.plan.PlanUseCases
 import com.dailyprogress.app.domain.usecase.stats.ObserveStats
 import com.dailyprogress.app.domain.usecase.today.ManageTasks
+import com.dailyprogress.app.domain.usecase.workspace.ExportWorkspace
 import com.dailyprogress.app.domain.usecase.workspace.FindRelated
+import com.dailyprogress.app.domain.usecase.workspace.ObserveArtifactDetail
 import com.dailyprogress.app.domain.usecase.workspace.ObserveEntryDetail
 import com.dailyprogress.app.domain.usecase.workspace.ObserveWorkspace
 import com.dailyprogress.app.domain.usecase.settings.BackupUseCases
@@ -33,6 +35,7 @@ import com.dailyprogress.app.ui.plans.PlanDetailViewModel
 import com.dailyprogress.app.ui.plans.PlanEditorViewModel
 import com.dailyprogress.app.ui.plans.PlanListViewModel
 import com.dailyprogress.app.ui.plans.StageGoalViewModel
+import com.dailyprogress.app.ui.workspace.ArtifactViewModel
 import com.dailyprogress.app.ui.stats.StatsViewModel
 import com.dailyprogress.app.ui.today.TodayViewModel
 import com.dailyprogress.app.ui.workspace.EntryDetailViewModel
@@ -86,11 +89,15 @@ class AppContainer(
     fun entryDetailViewModel(entryId: Long): EntryDetailViewModel = EntryDetailViewModel(entryId, observeEntryDetail, workspaceRepository, clock)
     fun relatedViewModel(entryId: Long): RelatedViewModel = RelatedViewModel(entryId, FindRelated(workspaceRepository, computeDispatcher))
 
+    val observeArtifactDetail = ObserveArtifactDetail(artifactRepository, workspaceRepository)
+    val exportWorkspace = ExportWorkspace(workspaceRepository, artifactRepository)
+
     val trashUseCases = TrashUseCases(workspaceRepository, artifactRepository, clock)
     fun trashViewModel(): TrashViewModel = TrashViewModel(trashUseCases)
 
     val backupUseCases = BackupUseCases(BackupStoreImpl(database, clock), BackupCodec)
-    fun dataViewModel(): DataViewModel = DataViewModel(backupUseCases)
+    fun dataViewModel(): DataViewModel = DataViewModel(backupUseCases, exportWorkspace)
+    fun artifactViewModel(artifactId: Long): ArtifactViewModel = ArtifactViewModel(artifactId, observeArtifactDetail, artifactRepository, clock)
 
     /** 应用一启动就要做、又不该挡着界面的事在这里跑。一个任务出错不带塌别的任务 */
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
