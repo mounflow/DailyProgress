@@ -44,6 +44,8 @@ import com.dailyprogress.app.ui.workspace.EntryEditorScreen
 import com.dailyprogress.app.ui.workspace.EntryDetailScreen
 import com.dailyprogress.app.ui.workspace.EntryDetailViewModel
 import com.dailyprogress.app.ui.workspace.EntryEditorViewModel
+import com.dailyprogress.app.ui.workspace.RelatedScreen
+import com.dailyprogress.app.ui.workspace.RelatedViewModel
 import com.dailyprogress.app.ui.workspace.WorkspaceScreen
 import com.dailyprogress.app.ui.workspace.WorkspaceViewModel
 
@@ -171,6 +173,19 @@ fun AppNavHost(navController: NavHostController, container: AppContainer, modifi
                 onOpenEntry = { navController.navigate(Routes.entryDetail(it)) },
                 onOpenArtifact = { /* 计划（二）任务 11 接成果详情 */ },
                 onOpenConversation = { /* 计划（三）接对话 */ },
+                onFindRelated = { navController.navigate(Routes.entryRelated(entryId)) },
+            )
+        }
+        composable(
+            Routes.ENTRY_RELATED,
+            arguments = listOf(navArgument("entryId") { type = NavType.LongType }),
+        ) { entry ->
+            val entryId = requireNotNull(entry.arguments).getLong("entryId")
+            val vm: RelatedViewModel = viewModel(factory = viewModelFactory { initializer { container.relatedViewModel(entryId) } })
+            RelatedScreen(
+                viewModel = vm,
+                onBack = { navController.popBackStack() },
+                onOpenEntry = { navController.navigate(Routes.entryDetail(it)) },
             )
         }
         composable(Routes.SETTINGS) {

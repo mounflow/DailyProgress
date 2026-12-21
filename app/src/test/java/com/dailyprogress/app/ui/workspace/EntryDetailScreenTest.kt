@@ -76,6 +76,7 @@ class EntryDetailScreenTest {
         var export = 0
         var delete = 0
         var cancelDelete = 0
+        var findRelated = 0
         val openedEntries = mutableListOf<Long>()
         val openedArtifacts = mutableListOf<Long>()
         val openedConversations = mutableListOf<Long>()
@@ -83,6 +84,7 @@ class EntryDetailScreenTest {
             onBack = { back++ }, onEdit = { edit++ }, onExport = { export++ }, onDelete = { delete++ }, onConfirmDelete = { delete++ },
             onCancelDelete = { cancelDelete++ },
             onOpenEntry = { openedEntries += it }, onOpenArtifact = { openedArtifacts += it }, onOpenConversation = { openedConversations += it },
+            onFindRelated = { findRelated++ },
         )
     }
 
@@ -201,6 +203,17 @@ class EntryDetailScreenTest {
         assertEquals(1, r.delete)
         // 删除是红色的
         assertColour(LightColors.error, textColorOf(ut("删除")), "删除的字")
+    }
+
+    @Test fun `the find related pill sits between the entry and the rest and calls back`() {
+        val r = Recorder()
+        show(loaded(related = listOf(RelatedEntry(entry(8, "另一条", "正文"), 5, EntryHits(tags = listOf("C语言"))))), r)
+        compose.onNodeWithTag("detail-related").assertIsDisplayed().assertTextEquals("找相关记录").performClick()
+        assertEquals(1, r.findRelated)
+        val card = u("detail-name").getBoundsInRoot().bottom
+        val pill = compose.onNodeWithTag("detail-related").getBoundsInRoot()
+        val related = compose.onNodeWithTag("related-8").getBoundsInRoot().top
+        assertTrue("胶囊在记录卡片下面、可能相关上面", card < pill.top && pill.bottom < related)
     }
 
     @Test fun `delete asks first and confirming calls back once`() {

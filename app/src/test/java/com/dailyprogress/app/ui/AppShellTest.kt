@@ -143,6 +143,31 @@ class AppShellTest {
         compose.onNodeWithTag("page-workspace").assertIsDisplayed()
     }
 
+    @Test fun `the detail page leads to find related and on to another entry`() {
+        val container = (compose.activity.application as DailyProgressApp).container
+        val repo = container.workspaceRepository
+        val (first, second, other) = runBlocking {
+            Triple(
+                repo.save(com.dailyprogress.app.domain.model.WorkspaceEntry(title = "C语言笔记", content = "malloc 和 free", tags = listOf("C语言"), createdAt = Instant.now(), updatedAt = Instant.now())),
+                repo.save(com.dailyprogress.app.domain.model.WorkspaceEntry(title = "内存泄漏", content = "free 之后别再用", tags = listOf("C语言"), createdAt = Instant.now(), updatedAt = Instant.now())),
+                repo.save(com.dailyprogress.app.domain.model.WorkspaceEntry(title = "周末爬山", content = "天气很好", createdAt = Instant.now(), updatedAt = Instant.now())),
+            )
+        }
+        compose.onNodeWithTag("tab-workspace").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("entry-row-$first").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("entry-row-$first").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("detail-related").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("detail-related").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("related-candidate-$second").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("找到 1 条相关记录 · 最多一起讨论 4 条").assertIsDisplayed()
+        compose.onNodeWithTag("related-candidate-$other").assertDoesNotExist()
+        compose.onNodeWithTag("related-candidate-$second").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("detail-name").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("内存泄漏").assertIsDisplayed()
+        compose.onNodeWithContentDescription("返回").performClick()
+        compose.onNodeWithTag("page-related").assertIsDisplayed()
+    }
+
     @Test fun `the selected tab has a tinted pill behind its icon and the others do not`() {
         compose.onNodeWithTag("page-today").assertIsDisplayed()
         compose.onNodeWithTag("tab-today").assertIsSelected()

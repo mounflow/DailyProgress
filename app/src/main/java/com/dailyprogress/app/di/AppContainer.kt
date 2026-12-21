@@ -20,6 +20,7 @@ import com.dailyprogress.app.domain.usecase.plan.ObserveStageGoal
 import com.dailyprogress.app.domain.usecase.plan.PlanUseCases
 import com.dailyprogress.app.domain.usecase.stats.ObserveStats
 import com.dailyprogress.app.domain.usecase.today.ManageTasks
+import com.dailyprogress.app.domain.usecase.workspace.FindRelated
 import com.dailyprogress.app.domain.usecase.workspace.ObserveEntryDetail
 import com.dailyprogress.app.domain.usecase.workspace.ObserveWorkspace
 import com.dailyprogress.app.domain.usecase.today.ObserveDay
@@ -32,6 +33,7 @@ import com.dailyprogress.app.ui.stats.StatsViewModel
 import com.dailyprogress.app.ui.today.TodayViewModel
 import com.dailyprogress.app.ui.workspace.EntryDetailViewModel
 import com.dailyprogress.app.ui.workspace.EntryEditorViewModel
+import com.dailyprogress.app.ui.workspace.RelatedViewModel
 import com.dailyprogress.app.ui.workspace.WorkspaceViewModel
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -40,7 +42,7 @@ import java.time.Clock
 class AppContainer(
     val database: AppDatabase,
     val clock: Clock = Clock.systemDefaultZone(),
-    computeDispatcher: CoroutineDispatcher = Dispatchers.Default,
+    private val computeDispatcher: CoroutineDispatcher = Dispatchers.Default,
     val settings: AppSettingsRepository,
     /** 这个容器关掉时要跟着收掉的东西（测试里是设置文件的写入协程）。应用里不用关，所以是空的 */
     private val release: () -> Unit = {},
@@ -73,6 +75,7 @@ class AppContainer(
     fun entryEditorViewModel(entryId: Long?): EntryEditorViewModel = EntryEditorViewModel(entryId, workspaceRepository, settings, clock)
     fun workspaceViewModel(): WorkspaceViewModel = WorkspaceViewModel(observeWorkspace, clock)
     fun entryDetailViewModel(entryId: Long): EntryDetailViewModel = EntryDetailViewModel(entryId, observeEntryDetail, workspaceRepository, clock)
+    fun relatedViewModel(entryId: Long): RelatedViewModel = RelatedViewModel(entryId, FindRelated(workspaceRepository, computeDispatcher))
 
     /** 测试建出来的容器用完以后调。应用进程活着的时候容器一直活着，不调 */
     fun close() = release()

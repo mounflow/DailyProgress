@@ -74,6 +74,7 @@ data class EntryDetailActions(
     val onOpenEntry: (Long) -> Unit = {},      // “可能相关”里的一条
     val onOpenArtifact: (Long) -> Unit = {},
     val onOpenConversation: (Long) -> Unit = {},
+    val onFindRelated: () -> Unit = {},
 )
 
 @Composable
@@ -84,6 +85,7 @@ fun EntryDetailScreen(
     onOpenEntry: (Long) -> Unit,
     onOpenArtifact: (Long) -> Unit,
     onOpenConversation: (Long) -> Unit,
+    onFindRelated: () -> Unit,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     LaunchedEffect(state.done) { if (state.done) onBack() }
@@ -108,6 +110,7 @@ fun EntryDetailScreen(
             onOpenEntry = onOpenEntry,
             onOpenArtifact = onOpenArtifact,
             onOpenConversation = onOpenConversation,
+            onFindRelated = onFindRelated,
         ),
     )
 }
@@ -117,7 +120,8 @@ private val CLOCK: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
 
 /**
  * 记录详情：顶栏“记录”；一张卡片是记录自己（名字、什么时候建的什么时候改的、分类和标签、正文按纯文本原样）；
- * 下面依次是“可能相关”（本机匹配，够格的才有）、“成果 n”、“对话 n”（有才显示）；最下面一排编辑、导出、删除。
+ * 下面是“找相关记录”（计划（三）在这排加上讨论、整理），再依次是“可能相关”（本机匹配，够格的才有）、“成果 n”、“对话 n”（有才显示）；
+ * 最下面一排编辑、导出、删除。
  * 记录不在了：中间一句“这条记录不在了”。
  */
 @Composable
@@ -144,6 +148,11 @@ fun EntryDetailContent(state: EntryDetailUiState, actions: EntryDetailActions) {
                 .padding(start = Dimens.pagePadding, end = Dimens.pagePadding, bottom = Dimens.pagePadding),
         ) {
             EntryCard(data, state.today)
+            Spacer(Modifier.height(Dimens.cardGap))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                // 计划（三）在这排里加上“讨论”“整理”（没配置 AI 时是一个“配置 AI”）
+                PillButton("找相关记录", actions.onFindRelated, Modifier.weight(1f).testTag("detail-related"))
+            }
             if (data.related.isNotEmpty()) {
                 Section("可能相关", "本机匹配") {
                     data.related.forEachIndexed { index, related ->
@@ -241,8 +250,7 @@ private fun Section(title: String, trailing: String?, rows: @Composable () -> Un
 @Composable
 private fun Divider() = HorizontalDivider(Modifier.fillMaxWidth(), 1.dp, MaterialTheme.appColors.hairline)
 
-/** “可能相关”里的一行：那条记录的名字；下面是命中的地方——标签、分类、技术词、AI 给的关键词各一个浅绿小标签；右边一个箭头 */
-@OptIn(ExperimentalLayoutApi::class)
+/** “可能相关”里的一行：那条记录的名字；下面是命中的地方；右边一个箭头 */
 @Composable
 private fun RelatedRow(id: Long, name: String, hits: EntryHits, onClick: () -> Unit) {
     Row(
@@ -253,12 +261,7 @@ private fun RelatedRow(id: Long, name: String, hits: EntryHits, onClick: () -> U
         Column(Modifier.weight(1f)) {
             Text(name, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.height(6.dp))
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                hits.tags.forEach { MiniTag("标签 · $it") }
-                hits.category?.let { MiniTag("分类 · $it") }
-                hits.terms.forEach { MiniTag("词 · $it") }
-                hits.keywords.forEach { MiniTag("关键词 · $it") }
-            }
+            HitTags(hits)
         }
         Spacer(Modifier.width(8.dp))
         Chevron()
