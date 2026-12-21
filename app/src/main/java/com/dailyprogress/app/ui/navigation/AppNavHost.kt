@@ -43,6 +43,8 @@ import com.dailyprogress.app.ui.today.TodayViewModel
 import com.dailyprogress.app.ui.workspace.EntryEditorScreen
 import com.dailyprogress.app.ui.workspace.EntryDetailScreen
 import com.dailyprogress.app.ui.workspace.EntryDetailViewModel
+import com.dailyprogress.app.ui.settings.TrashScreen
+import com.dailyprogress.app.ui.settings.TrashViewModel
 import com.dailyprogress.app.ui.workspace.EntryEditorViewModel
 import com.dailyprogress.app.ui.workspace.RelatedScreen
 import com.dailyprogress.app.ui.workspace.RelatedViewModel
@@ -187,6 +189,11 @@ fun AppNavHost(navController: NavHostController, container: AppContainer, modifi
                 onBack = { navController.popBackStack() },
                 onOpenEntry = { navController.navigate(Routes.entryDetail(it)) },
             )
+        }
+        composable(Routes.TRASH) {
+            // 入口在数据页里（任务 10）
+            val vm: TrashViewModel = viewModel(factory = viewModelFactory { initializer { container.trashViewModel() } })
+            TrashScreen(viewModel = vm, onBack = { navController.popBackStack() })
         }
         composable(Routes.SETTINGS) {
             // 计划（三）换成设置页面

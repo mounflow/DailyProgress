@@ -25,6 +25,7 @@ import com.dailyprogress.app.domain.usecase.workspace.ObserveEntryDetail
 import com.dailyprogress.app.domain.usecase.workspace.ObserveWorkspace
 import com.dailyprogress.app.domain.usecase.today.ObserveDay
 import com.dailyprogress.app.domain.usecase.today.RecordProgress
+import com.dailyprogress.app.domain.usecase.workspace.TrashUseCases
 import com.dailyprogress.app.ui.plans.PlanDetailViewModel
 import com.dailyprogress.app.ui.plans.PlanEditorViewModel
 import com.dailyprogress.app.ui.plans.PlanListViewModel
@@ -32,11 +33,15 @@ import com.dailyprogress.app.ui.plans.StageGoalViewModel
 import com.dailyprogress.app.ui.stats.StatsViewModel
 import com.dailyprogress.app.ui.today.TodayViewModel
 import com.dailyprogress.app.ui.workspace.EntryDetailViewModel
+import com.dailyprogress.app.ui.settings.TrashViewModel
 import com.dailyprogress.app.ui.workspace.EntryEditorViewModel
 import com.dailyprogress.app.ui.workspace.RelatedViewModel
 import com.dailyprogress.app.ui.workspace.WorkspaceViewModel
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import java.time.Clock
 
 class AppContainer(
@@ -76,6 +81,17 @@ class AppContainer(
     fun workspaceViewModel(): WorkspaceViewModel = WorkspaceViewModel(observeWorkspace, clock)
     fun entryDetailViewModel(entryId: Long): EntryDetailViewModel = EntryDetailViewModel(entryId, observeEntryDetail, workspaceRepository, clock)
     fun relatedViewModel(entryId: Long): RelatedViewModel = RelatedViewModel(entryId, FindRelated(workspaceRepository, computeDispatcher))
+
+    val trashUseCases = TrashUseCases(workspaceRepository, artifactRepository, clock)
+    fun trashViewModel(): TrashViewModel = TrashViewModel(trashUseCases)
+
+    /** 应用一启动就要做、又不该挡着界面的事在这里跑。一个任务出错不带塌别的任务 */
+    val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    /** 启动时把回收站里过期的东西清掉（PRD 6.10）。出错只吞掉：不能因为清理失败让应用起不来 */
+    fun purgeTrashOnStart() {
+        appScope.launch { runCatching { trashUseCases.purgeExpired() } }
+    }
 
     /** 测试建出来的容器用完以后调。应用进程活着的时候容器一直活着，不调 */
     fun close() = release()

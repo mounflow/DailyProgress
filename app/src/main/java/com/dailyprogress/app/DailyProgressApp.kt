@@ -14,4 +14,9 @@ class DailyProgressApp : Application() {
             settings = AppSettingsRepositoryImpl(AppSettingsStore.get(this)),
         )
     }
+
+    override fun onCreate() {
+        super.onCreate()
+        container.purgeTrashOnStart()
+    }
 }
