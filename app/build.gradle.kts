@@ -63,6 +63,7 @@ dependencies {
     // 只用运行库读写简单的 JSON；@Serializable 类在 :model 模块里（:app 里和 Room 的 KSP 冲突）
     implementation(libs.kotlinx.serialization.json)
     implementation(project(":model"))
+    implementation(libs.okhttp)                            // AI：OpenAI 兼容接口的 HTTP 客户端
 
     debugImplementation(libs.androidx.compose.ui.tooling)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
@@ -76,4 +77,5 @@ dependencies {
     testImplementation(libs.androidx.test.junit)
     testImplementation(platform(libs.androidx.compose.bom))
     testImplementation(libs.androidx.compose.ui.test.junit4)
+    testImplementation(libs.mockwebserver3)                // AI 链路用本机的假服务器测
 }
