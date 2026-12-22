@@ -97,6 +97,17 @@ class EntryMarkdownTest {
         assertEquals("2026-12-19 记录 5.md", EntryMarkdown.fileName(entry("???"), zone))                // 去完什么都不剩，也用 ID
     }
 
+    @Test fun `artifacts are listed oldest first, and by id when created at the same time`() {
+        val same = created.plus(Duration.ofHours(1))
+        val md = EntryMarkdown.render(entry("标题"), listOf(
+            artifact(3, ArtifactType.TECH_NOTE, "乙", "乙的正文", same),
+            artifact(2, ArtifactType.TECH_NOTE, "丙", "丙的正文", created.plus(Duration.ofHours(2))),
+            artifact(1, ArtifactType.TECH_NOTE, "甲", "甲的正文", same),
+        ), zone)
+        val positions = listOf("甲的正文", "乙的正文", "丙的正文").map { md.indexOf(it) }
+        assertTrue("应该按创建时间、同一时间按 id 从小到大：$positions", positions[0] in 0 until positions[1] && positions[1] < positions[2])
+    }
+
     @Test fun `without a title the file is named after the id`() {
         assertEquals("2026-12-19 记录 5.md", EntryMarkdown.fileName(entry(null), zone))
         assertEquals("2026-12-19 记录 5.md", EntryMarkdown.fileName(entry("   "), zone))

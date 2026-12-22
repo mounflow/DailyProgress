@@ -45,6 +45,9 @@ class FindRelatedTest {
         container.workspaceRepository.moveToTrash(current)
         assertNull(find.observe(current).first())
         assertNull(find.observe(99).first())
+        // 一次性的 find() 也一样：进了回收站、不存在都是 null
+        assertNull(find.find(current))
+        assertNull(find.find(99))
     }
 
     @Test fun `ai keywords raise entries that mention them`() = runTest(main.dispatcher) {

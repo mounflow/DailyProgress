@@ -183,6 +183,7 @@ class AiConfigRepositoryImplTest {
             { repo.saveProvider(provider("甲"), null) },
             { repo.saveProvider(provider("甲", default = "m9"), "sk-test-1") },
             { repo.saveProvider(provider("甲", listOf(" ", "")), "sk-test-1") },
+            { repo.saveProvider(provider("  "), "sk-test-1") },
         )
         for ((n, attempt) in bad.withIndex()) {
             try {
@@ -192,6 +193,7 @@ class AiConfigRepositoryImplTest {
             }
         }
         assertEquals("请填写 API Key", runCatching { repo.saveProvider(provider("甲"), "  ") }.exceptionOrNull()!!.message)
+        assertEquals("请填写名称", runCatching { repo.saveProvider(provider("  "), "sk-test-1") }.exceptionOrNull()!!.message)
         assertTrue(repo.observeProviders().first().isEmpty())
         // 修改已有的服务商：不填密钥就是不改密钥，原来那把还在
         val id = repo.saveProvider(provider("甲"), "sk-test-1")

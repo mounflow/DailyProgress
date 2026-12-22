@@ -107,6 +107,10 @@ class RelatedViewModelTest {
         val ids = (1..6).map { save("相关 $it", "free", tags = listOf("C语言")) }
         val vm = vm(current)
         advanceUntilIdle()
+        // 没勾满的时候，不在候选里的也勾不上
+        vm.toggle(999L)
+        vm.toggle(current)
+        assertEquals(emptySet<Long>(), vm.uiState.value.checked)
         ids.take(4).forEach(vm::toggle)
         assertEquals(ids.take(4).toSet(), vm.uiState.value.checked)
         assertTrue(vm.uiState.value.full)
