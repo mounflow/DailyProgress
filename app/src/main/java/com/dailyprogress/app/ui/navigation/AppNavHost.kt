@@ -27,6 +27,11 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.dailyprogress.app.di.AppContainer
+import com.dailyprogress.app.domain.model.ArtifactType
+import com.dailyprogress.app.domain.usecase.ai.ConversationStart
+import com.dailyprogress.app.ui.ai.ChatScreen
+import com.dailyprogress.app.ui.ai.ChatViewModel
+import java.time.LocalDate
 import com.dailyprogress.app.ui.stats.StatsScreen
 import com.dailyprogress.app.ui.stats.StatsViewModel
 import com.dailyprogress.app.ui.plans.PlanDetailScreen
@@ -96,18 +101,18 @@ fun AppNavHost(navController: NavHostController, container: AppContainer, modifi
             val vm: TodayViewModel = viewModel(factory = viewModelFactory { initializer { container.todayViewModel() } })
             TodayScreen(
                 viewModel = vm,
-                onOpenSettings = { navController.navigate(Routes.SETTINGS) },
-                onNewPlan = { navController.navigate(Routes.PLAN_NEW) },
-                onOpenGoal = { navController.navigate(Routes.planGoal(it)) },
+                onOpenSettings = { navController.navigate(Routes.SETTINGS) { launchSingleTop = true } },
+                onNewPlan = { navController.navigate(Routes.PLAN_NEW) { launchSingleTop = true } },
+                onOpenGoal = { navController.navigate(Routes.planGoal(it)) { launchSingleTop = true } },
             )
         }
         composable(Routes.PLANS) {
             val vm: PlanListViewModel = viewModel(factory = viewModelFactory { initializer { container.planListViewModel() } })
             PlanListScreen(
                 viewModel = vm,
-                onOpenPlan = { navController.navigate(Routes.planDetail(it)) },
-                onNewPlan = { navController.navigate(Routes.PLAN_NEW) },
-                onOpenSettings = { navController.navigate(Routes.SETTINGS) },
+                onOpenPlan = { navController.navigate(Routes.planDetail(it)) { launchSingleTop = true } },
+                onNewPlan = { navController.navigate(Routes.PLAN_NEW) { launchSingleTop = true } },
+                onOpenSettings = { navController.navigate(Routes.SETTINGS) { launchSingleTop = true } },
             )
         }
         composable(Routes.PLAN_NEW) {
@@ -130,10 +135,10 @@ fun AppNavHost(navController: NavHostController, container: AppContainer, modifi
             val vm: PlanDetailViewModel = viewModel(factory = viewModelFactory { initializer { container.planDetailViewModel(planId) } })
             PlanDetailScreen(
                 viewModel = vm,
-                onEdit = { navController.navigate(Routes.planEdit(planId)) },
+                onEdit = { navController.navigate(Routes.planEdit(planId)) { launchSingleTop = true } },
                 onBack = { navController.popBackStack() },
                 onDeleted = { navController.popBackStack() },
-                onOpenGoal = { navController.navigate(Routes.planGoal(planId)) },
+                onOpenGoal = { navController.navigate(Routes.planGoal(planId)) { launchSingleTop = true } },
             )
         }
         composable(
@@ -148,19 +153,19 @@ fun AppNavHost(navController: NavHostController, container: AppContainer, modifi
             val vm: StatsViewModel = viewModel(factory = viewModelFactory { initializer { container.statsViewModel() } })
             StatsScreen(
                 viewModel = vm,
-                onOpenPlan = { navController.navigate(Routes.planDetail(it)) },
-                onNewPlan = { navController.navigate(Routes.PLAN_NEW) },
-                onOpenSettings = { navController.navigate(Routes.SETTINGS) },
+                onOpenPlan = { navController.navigate(Routes.planDetail(it)) { launchSingleTop = true } },
+                onNewPlan = { navController.navigate(Routes.PLAN_NEW) { launchSingleTop = true } },
+                onOpenSettings = { navController.navigate(Routes.SETTINGS) { launchSingleTop = true } },
             )
         }
         composable(Routes.WORKSPACE) {
             val vm: WorkspaceViewModel = viewModel(factory = viewModelFactory { initializer { container.workspaceViewModel() } })
             WorkspaceScreen(
                 viewModel = vm,
-                onNewEntry = { navController.navigate(Routes.entryEdit()) },
-                onOpenEntry = { navController.navigate(Routes.entryDetail(it)) },
-                onOpenArtifact = { navController.navigate(Routes.artifactDetail(it)) },
-                onOpenSettings = { navController.navigate(Routes.SETTINGS) },
+                onNewEntry = { navController.navigate(Routes.entryEdit()) { launchSingleTop = true } },
+                onOpenEntry = { navController.navigate(Routes.entryDetail(it)) { launchSingleTop = true } },
+                onOpenArtifact = { navController.navigate(Routes.artifactDetail(it)) { launchSingleTop = true } },
+                onOpenSettings = { navController.navigate(Routes.SETTINGS) { launchSingleTop = true } },
             )
         }
         composable(Routes.ENTRY_NEW) {
@@ -181,11 +186,11 @@ fun AppNavHost(navController: NavHostController, container: AppContainer, modifi
             EntryDetailScreen(
                 viewModel = vm,
                 onBack = { navController.popBackStack() },
-                onEdit = { navController.navigate(Routes.entryEdit(entryId)) },
-                onOpenEntry = { navController.navigate(Routes.entryDetail(it)) },
-                onOpenArtifact = { navController.navigate(Routes.artifactDetail(it)) },
-                onOpenConversation = { /* 计划（三）接对话 */ },
-                onFindRelated = { navController.navigate(Routes.entryRelated(entryId)) },
+                onEdit = { navController.navigate(Routes.entryEdit(entryId)) { launchSingleTop = true } },
+                onOpenEntry = { navController.navigate(Routes.entryDetail(it)) { launchSingleTop = true } },
+                onOpenArtifact = { navController.navigate(Routes.artifactDetail(it)) { launchSingleTop = true } },
+                onOpenConversation = { navController.navigate(Routes.conversation(it)) { launchSingleTop = true } },
+                onFindRelated = { navController.navigate(Routes.entryRelated(entryId)) { launchSingleTop = true } },
             )
         }
         composable(
@@ -197,7 +202,7 @@ fun AppNavHost(navController: NavHostController, container: AppContainer, modifi
             RelatedScreen(
                 viewModel = vm,
                 onBack = { navController.popBackStack() },
-                onOpenEntry = { navController.navigate(Routes.entryDetail(it)) },
+                onOpenEntry = { navController.navigate(Routes.entryDetail(it)) { launchSingleTop = true } },
             )
         }
         composable(
@@ -209,7 +214,7 @@ fun AppNavHost(navController: NavHostController, container: AppContainer, modifi
             ArtifactScreen(
                 viewModel = vm,
                 onBack = { navController.popBackStack() },
-                onOpenEntry = { navController.navigate(Routes.entryDetail(it)) },
+                onOpenEntry = { navController.navigate(Routes.entryDetail(it)) { launchSingleTop = true } },
             )
         }
         composable(Routes.TRASH) {
@@ -223,8 +228,8 @@ fun AppNavHost(navController: NavHostController, container: AppContainer, modifi
                 viewModel = vm,
                 onBack = { navController.popBackStack() },
                 onOpenAi = { navController.navigate(Routes.SETTINGS_AI) { launchSingleTop = true } },
-                onOpenData = { navController.navigate(Routes.SETTINGS_DATA) },
-                onOpenAbout = { navController.navigate(Routes.SETTINGS_ABOUT) },
+                onOpenData = { navController.navigate(Routes.SETTINGS_DATA) { launchSingleTop = true } },
+                onOpenAbout = { navController.navigate(Routes.SETTINGS_ABOUT) { launchSingleTop = true } },
             )
         }
         composable(Routes.SETTINGS_AI) {
@@ -243,13 +248,67 @@ fun AppNavHost(navController: NavHostController, container: AppContainer, modifi
         }
         composable(Routes.SETTINGS_DATA) {
             val vm: DataViewModel = viewModel(factory = viewModelFactory { initializer { container.dataViewModel() } })
-            DataScreen(viewModel = vm, onBack = { navController.popBackStack() }, onOpenTrash = { navController.navigate(Routes.TRASH) })
+            DataScreen(viewModel = vm, onBack = { navController.popBackStack() }, onOpenTrash = { navController.navigate(Routes.TRASH) { launchSingleTop = true } })
         }
         composable(Routes.SETTINGS_ABOUT) {
             AboutScreen(onBack = { navController.popBackStack() })
         }
+        composable(Routes.CONVERSATION, arguments = listOf(navArgument("conversationId") { type = NavType.LongType })) { entry ->
+            ChatRoute(container, conversationId = entry.arguments?.getLong("conversationId"), start = null, navController)
+        }
+        composable(Routes.AI_DISCUSS, arguments = listOf(navArgument("entryId") { type = NavType.LongType })) { entry ->
+            ChatRoute(container, null, ConversationStart.Discuss(entry.arguments?.getLong("entryId") ?: 0L), navController)
+        }
+        composable(
+            Routes.AI_DISCUSS_TOGETHER,
+            arguments = listOf(navArgument("entryId") { type = NavType.LongType }, navArgument("ids") { type = NavType.StringType; defaultValue = "" }),
+        ) { entry ->
+            val args = requireNotNull(entry.arguments)
+            ChatRoute(container, null, ConversationStart.DiscussTogether(args.getLong("entryId"), routeIds(args.getString("ids"))), navController)
+        }
+        composable(
+            Routes.AI_ORGANIZE,
+            arguments = listOf(
+                navArgument("entryId") { type = NavType.LongType },
+                navArgument("type") { type = NavType.StringType; defaultValue = "" },
+                navArgument("ids") { type = NavType.StringType; defaultValue = "" },
+            ),
+        ) { entry ->
+            val args = requireNotNull(entry.arguments)
+            // 类型认不出来当技术笔记
+            val type = ArtifactType.entries.firstOrNull { it.name == args.getString("type") } ?: ArtifactType.TECH_NOTE
+            ChatRoute(container, null, ConversationStart.Organize(args.getLong("entryId"), type, routeIds(args.getString("ids"))), navController)
+        }
+        composable(Routes.AI_REVIEW_DAY, arguments = listOf(navArgument("date") { type = NavType.StringType })) { entry ->
+            ChatRoute(container, null, ConversationStart.DayReview(LocalDate.parse(requireNotNull(entry.arguments).getString("date"))), navController)
+        }
+        composable(Routes.AI_REVIEW_WEEK, arguments = listOf(navArgument("monday") { type = NavType.StringType })) { entry ->
+            ChatRoute(container, null, ConversationStart.WeekReview(LocalDate.parse(requireNotNull(entry.arguments).getString("monday"))), navController)
+        }
+        composable(Routes.AI_COACH) {
+            ChatRoute(container, null, ConversationStart.Coach, navController)
+        }
     }
 }
+
+/**
+ * 对话页：打开已有的对话（[conversationId]），或者从入口进来（[start]）。两个只有一个不是 null。
+ * 对话没了、删掉了，页面自己关掉
+ */
+@Composable
+private fun ChatRoute(container: AppContainer, conversationId: Long?, start: ConversationStart?, navController: NavHostController) {
+    val vm: ChatViewModel = viewModel(factory = viewModelFactory { initializer { container.chatViewModel(conversationId, start) } })
+    ChatScreen(
+        viewModel = vm,
+        onBack = { navController.popBackStack() },
+        onOpenHistory = { /* 历史页是任务 13 的 */ },
+        onOpenSettings = { navController.navigate(Routes.SETTINGS_AI) { launchSingleTop = true } },
+        onDone = { navController.popBackStack() },
+    )
+}
+
+/** 路由里逗号隔开的记录 id：“1,2,3”是三个，空的、认不出的不要 */
+internal fun routeIds(text: String?): List<Long> = text.orEmpty().split(',').mapNotNull { it.trim().toLongOrNull() }
 
 /** 快速记录和编辑记录是同一个页面：新建时 entryId 是 null */
 @Composable

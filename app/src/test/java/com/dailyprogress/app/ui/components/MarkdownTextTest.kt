@@ -1,5 +1,7 @@
 package com.dailyprogress.app.ui.components
 
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.test.assertTextEquals
@@ -67,5 +69,13 @@ class MarkdownTextTest {
         for ((dx, dy) in listOf(halfWidth to halfHeight, -halfWidth to halfHeight, halfWidth to -halfHeight, -halfWidth to -halfHeight)) {
             assertFalse("代码块的角还是方的", Px.same(LightColors.surfaceVariant, compose.px(code, dx = dx, dy = dy)))
         }
+    }
+
+    @Test fun `dense text is one size smaller, for a chat bubble`() {
+        compose.setContent { DailyProgressTheme { MarkdownText("## 要点\n\n先找核心数据结构。", Modifier.testTag("md"), dense = true) } }
+        assertEquals(15, textLayoutOf(compose.onNodeWithTag("markdown-0")).layoutInput.style.fontSize.value.toInt())
+        assertEquals(14, textLayoutOf(compose.onNodeWithTag("markdown-1")).layoutInput.style.fontSize.value.toInt())
+        assertEquals(FontWeight.W400, textLayoutOf(compose.onNodeWithTag("markdown-1")).layoutInput.style.fontWeight)
+        assertTextWhole(compose.onNodeWithTag("markdown-1"))
     }
 }

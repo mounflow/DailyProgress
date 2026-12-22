@@ -1,6 +1,7 @@
 package com.dailyprogress.app.ui.components
 
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -15,6 +16,7 @@ import androidx.compose.ui.text.input.VisualTransformation
  * TextFieldState 版只能用 snapshotFlow 事后同步，晚一帧，输入法和“外面改了要跟下来”之间还多一层状态。
  * 这里是有意留着旧的：弃用提示只压在这一处，以后迁移只改这个函数。
  * [modifier] 给输入框本身，外面的底色、描边、占位提示由调用它的地方用 [decorationBox] 画。
+ * [keyboardActions]：键盘上的那个键（发送、完成）按下时做什么。
  */
 @Suppress("DEPRECATION")
 @Composable
@@ -25,6 +27,7 @@ internal fun ControlledTextField(
     textStyle: TextStyle,
     singleLine: Boolean = true,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    keyboardActions: KeyboardActions = KeyboardActions.Default,
     decorationBox: (@Composable (innerTextField: @Composable () -> Unit) -> Unit)? = null,
     visualTransformation: VisualTransformation = VisualTransformation.None,
 ) {
@@ -35,6 +38,7 @@ internal fun ControlledTextField(
         singleLine = singleLine,
         textStyle = textStyle,
         keyboardOptions = keyboardOptions,
+        keyboardActions = keyboardActions,
         visualTransformation = visualTransformation,
         cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
         decorationBox = decorationBox ?: { innerTextField -> innerTextField() },

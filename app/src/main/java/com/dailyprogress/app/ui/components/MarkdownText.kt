@@ -118,18 +118,22 @@ internal object MarkdownLite {
  * 标题用 onSurface，正文、列表项用柔和一点的 onSurfaceVariant；代码块是一块 surfaceVariant 底、圆角的框。
  * 每一块的 testTag 是 `markdown-{序号}`。
  */
+/**
+ * [dense]：对话气泡里的样子——正文小一号（14）、标题 15。成果详情那种整页的用默认的
+ */
 @Composable
-fun MarkdownText(text: String, modifier: Modifier = Modifier) {
+fun MarkdownText(text: String, modifier: Modifier = Modifier, dense: Boolean = false) {
     val blocks = remember(text) { MarkdownLite.parse(text) }
     val scheme = MaterialTheme.colorScheme
-    val body = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.W400)
+    val body = (if (dense) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodyLarge).copy(fontWeight = FontWeight.W400)
+    val heading = if (dense) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium
     SelectionContainer(modifier) {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             blocks.forEachIndexed { index, block ->
                 val tag = Modifier.testTag("markdown-$index")
                 when (block.kind) {
                     BlockKind.HEADING -> Text(
-                        MarkdownLite.inline(block.text, scheme.surfaceVariant), style = MaterialTheme.typography.titleMedium, color = scheme.onSurface, modifier = tag,
+                        MarkdownLite.inline(block.text, scheme.surfaceVariant), style = heading, color = scheme.onSurface, modifier = tag,
                     )
                     BlockKind.CODE -> Text(
                         block.text, style = body.copy(fontFamily = FontFamily.Monospace), color = scheme.onSurface,

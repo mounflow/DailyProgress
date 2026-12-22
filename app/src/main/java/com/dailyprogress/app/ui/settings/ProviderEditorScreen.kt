@@ -16,11 +16,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -33,7 +31,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -41,7 +38,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -56,6 +52,8 @@ import com.dailyprogress.app.domain.model.ProviderPreset
 import com.dailyprogress.app.domain.usecase.settings.ProviderField
 import com.dailyprogress.app.ui.components.AppCard
 import com.dailyprogress.app.ui.components.AppTopBar
+import com.dailyprogress.app.ui.components.ChipButton
+import com.dailyprogress.app.ui.components.ChipText
 import com.dailyprogress.app.ui.components.ConfirmDialog
 import com.dailyprogress.app.ui.components.FormRow
 import com.dailyprogress.app.ui.components.FormTextField
@@ -142,7 +140,7 @@ fun ProviderEditorContent(state: ProviderEditorUiState, actions: ProviderEditorA
                                 selected = preset == form.preset,
                                 onClick = { actions.onPreset(preset) },
                                 modifier = Modifier.testTag("provider-preset-${preset.name}"),
-                            ) { ChipText(preset.label) }
+                            ) { ChipText(preset.label, on = false) }
                         }
                     }
                 }
@@ -277,33 +275,5 @@ private fun ModelChip(model: String, isDefault: Boolean, onRemove: () -> Unit) {
                 Icon(Icons.Filled.Close, contentDescription = null, tint = content, modifier = Modifier.size(14.dp))
             }
         }
-    }
-}
-
-/** 标签里的字 */
-@Composable
-private fun ChipText(text: String, on: Boolean = false) {
-    Text(
-        text, style = MaterialTheme.typography.labelLarge,
-        color = if (on) MaterialTheme.appColors.onTint else MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-}
-
-/**
- * 能点的小标签：看着是 36dp 高的胶囊，能点的是当中至少 48dp 见方的一块。选中的是浅绿底。
- * 单选用：读屏知道它是单选里的一个、选没选中
- */
-@Composable
-private fun ChipButton(selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
-    val app = MaterialTheme.appColors
-    Box(
-        // 能点的范围放在“至少 48dp”的外面：这样上下各多出来的 6dp 也点得到
-        modifier.clip(CircleShape).selectable(selected = selected, role = Role.RadioButton, onClick = onClick).minimumInteractiveComponentSize(),
-        contentAlignment = Alignment.Center,
-    ) {
-        Row(
-            Modifier.height(36.dp).clip(CircleShape).background(if (selected) app.tint else app.track).padding(horizontal = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) { content() }
     }
 }

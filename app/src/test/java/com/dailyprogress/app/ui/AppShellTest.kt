@@ -241,6 +241,34 @@ class AppShellTest {
         compose.onNodeWithTag("page-related").assertIsDisplayed()
     }
 
+    @Test fun `a conversation of an entry opens the chat page`() {
+        val container = (compose.activity.application as DailyProgressApp).container
+        val now = Instant.now()
+        val entryId = runBlocking {
+            val id = container.workspaceRepository.save(com.dailyprogress.app.domain.model.WorkspaceEntry(title = "C语言笔记", content = "malloc", createdAt = now, updatedAt = now))
+            val talk = container.conversationRepository.create(
+                com.dailyprogress.app.domain.model.Conversation(kind = com.dailyprogress.app.domain.model.ConversationKind.ENTRY_DISCUSSION, title = "C语言笔记", entryId = id, createdAt = now, updatedAt = now),
+            )
+            container.conversationRepository.append(
+                com.dailyprogress.app.domain.model.ChatMessage(conversationId = talk, role = com.dailyprogress.app.domain.model.MessageRole.USER, content = "请和我讨论这条记录。", createdAt = now),
+            )
+            id
+        }
+        compose.onNodeWithTag("tab-workspace").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("entry-row-$entryId").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("entry-row-$entryId").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("detail-conversation-1").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("detail-conversation-1").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("请和我讨论这条记录。").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("page-chat").assertIsDisplayed()
+        compose.onNodeWithText("讨论：C语言笔记").assertIsDisplayed()
+        compose.onNodeWithTag("tab-today").assertDoesNotExist()
+        // 没有配置 AI：页面说一声，能去设置
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("chat-settings").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithContentDescription("返回").performClick()
+        compose.onNodeWithTag("page-entry-detail").assertIsDisplayed()
+    }
+
     @Test fun `the selected tab has a tinted pill behind its icon and the others do not`() {
         compose.onNodeWithTag("page-today").assertIsDisplayed()
         compose.onNodeWithTag("tab-today").assertIsSelected()
