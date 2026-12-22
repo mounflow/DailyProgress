@@ -55,6 +55,7 @@ import com.dailyprogress.app.ui.plans.PlanDetailViewModel
 import com.dailyprogress.app.ui.plans.PlanEditorViewModel
 import com.dailyprogress.app.ui.plans.PlanListViewModel
 import com.dailyprogress.app.ui.plans.StageGoalViewModel
+import com.dailyprogress.app.ui.workspace.ArtifactEditorViewModel
 import com.dailyprogress.app.ui.workspace.ArtifactViewModel
 import com.dailyprogress.app.ui.stats.StatsViewModel
 import com.dailyprogress.app.ui.today.TodayViewModel
@@ -137,6 +138,7 @@ class AppContainer(
     fun chatHistoryViewModel(): ChatHistoryViewModel = ChatHistoryViewModel(conversationRepository, clock)
     fun providerEditorViewModel(providerId: Long?): ProviderEditorViewModel = ProviderEditorViewModel(providerId, aiConfigRepository, testConnection, clock)
     fun artifactViewModel(artifactId: Long): ArtifactViewModel = ArtifactViewModel(artifactId, observeArtifactDetail, artifactRepository, clock)
+    fun artifactEditorViewModel(artifactId: Long): ArtifactEditorViewModel = ArtifactEditorViewModel(artifactId, artifactRepository, clock)
 
     // AI（计划三）：附带资料从哪来、怎么开一个对话、怎么发和存、几个一次性的请求
     val attachmentSource = AttachmentSource(workspaceRepository, planRepository, taskRepository, clock, computeDispatcher)

@@ -2,10 +2,13 @@ package com.dailyprogress.app.ui.workspace
 
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -16,6 +19,7 @@ import androidx.compose.ui.unit.dp
 import com.dailyprogress.app.domain.model.Artifact
 import com.dailyprogress.app.domain.model.ArtifactType
 import com.dailyprogress.app.domain.usecase.workspace.ArtifactDetail
+import com.dailyprogress.app.ui.textLayoutOf
 import com.dailyprogress.app.ui.assertColour
 import com.dailyprogress.app.ui.fitsOnOneLine
 import com.dailyprogress.app.ui.textColorOf
@@ -49,12 +53,14 @@ class ArtifactScreenTest {
 
     private class Recorder {
         var back = 0
+        var edit = 0
         var export = 0
         var delete = 0
         var cancelDelete = 0
         val opened = mutableListOf<Long>()
         fun actions() = ArtifactActions(
             onBack = { back++ }, onExport = { export++ }, onDelete = { delete++ }, onConfirmDelete = { delete++ }, onCancelDelete = { cancelDelete++ }, onOpenEntry = { opened += it },
+            onEdit = { edit++ },
         )
     }
 
@@ -78,10 +84,44 @@ class ArtifactScreenTest {
         u("artifact-name").assertTextEquals("输入框的取舍")
         u("artifact-meta").assertTextEquals("问题分析与解决方案 · 12月20日")
         u("artifact-sources-title").assertTextEquals("来源：2 条记录")
-        // 正文按纯文本原样显示（排版留给计划（三））
-        u("artifact-body").assertTextEquals("# 井号也是正文\n\n**粗体** 原样")
+        // 正文按 Markdown 排版：井号、星号不显示成字
+        u("artifact-body").assertExists()
+        compose.onNodeWithTag("markdown-0").assertTextEquals("井号也是正文")
+        compose.onNodeWithTag("markdown-1").assertTextEquals("粗体 原样")
+        compose.onNodeWithTag("artifact-edit").assertIsDisplayed()
         compose.onNodeWithTag("artifact-export").assertIsDisplayed()
         compose.onNodeWithTag("artifact-delete").assertIsDisplayed()
+    }
+
+    @Test fun `the body is rendered as markdown`() {
+        show(state(artifact(content = "## 小标题\n\n- 第一项\n\n```\nval x = 1\n```\n\n**结论**：先做 `x`。")))
+        compose.onNodeWithTag("markdown-0").assertTextEquals("小标题")
+        compose.onNodeWithTag("markdown-1").assertTextEquals("• 第一项")
+        compose.onNodeWithTag("markdown-2").assertTextEquals("val x = 1")
+        compose.onNodeWithTag("markdown-3").assertTextEquals("结论：先做 x。")
+        // 没有把标记原样显示出来
+        compose.onNodeWithText("## 小标题", useUnmergedTree = true).assertDoesNotExist()
+        // 行内的粗体还是粗的
+        val spans = textLayoutOf(compose.onNodeWithTag("markdown-3")).layoutInput.text.spanStyles
+        assertEquals(listOf(0 until 2, 6 until 7), spans.map { it.start until it.end })
+        assertEquals(FontWeight.W700, spans[0].item.fontWeight)
+        assertEquals(FontFamily.Monospace, spans[1].item.fontFamily)
+    }
+
+    @Test fun `edit leads to the editor`() {
+        val r = Recorder()
+        show(state(), r)
+        compose.onNodeWithTag("artifact-edit").assertIsDisplayed().performClick()
+        assertEquals(1, r.edit)
+        // 三个胶囊一样宽，排在一行
+        val edit = compose.onNodeWithTag("artifact-edit").getBoundsInRoot()
+        val export = compose.onNodeWithTag("artifact-export").getBoundsInRoot()
+        val delete = compose.onNodeWithTag("artifact-delete").getBoundsInRoot()
+        assertEquals(edit.top.value, export.top.value, 0.5f)
+        assertEquals(edit.top.value, delete.top.value, 0.5f)
+        assertEquals(edit.right.value, export.left.value - 8f, 0.5f)
+        assertEquals(export.right.value, delete.left.value - 8f, 0.5f)
+        assertEquals(edit.right.value - edit.left.value, delete.right.value - delete.left.value, 0.5f)
     }
 
     @Test fun `the save date carries the year when it is not this year`() {
@@ -145,6 +185,7 @@ class ArtifactScreenTest {
         val r = Recorder()
         show(ArtifactDetailUiState(loading = false, today = today), r)
         compose.onNodeWithText("这个成果不在了").assertIsDisplayed()
+        compose.onNodeWithTag("artifact-edit").assertDoesNotExist()
         compose.onNodeWithTag("artifact-export").assertDoesNotExist()
         compose.onNodeWithContentDescription("返回").performClick()
         assertEquals(1, r.back)
@@ -159,6 +200,6 @@ class ArtifactScreenTest {
     @Config(qualifiers = "w360dp-h891dp-xxhdpi")
     fun `with large text the buttons stay whole`() {
         show(state(), fontScale = 1.3f)
-        for (label in listOf("导出", "删除")) assertTrue(label, fitsOnOneLine(ut(label)))
+        for (label in listOf("编辑", "导出", "删除")) assertTrue(label, fitsOnOneLine(ut(label)))
     }
 }

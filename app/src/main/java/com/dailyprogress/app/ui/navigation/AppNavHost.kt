@@ -47,6 +47,8 @@ import com.dailyprogress.app.ui.plans.StageGoalViewModel
 import com.dailyprogress.app.ui.today.TodayScreen
 import com.dailyprogress.app.ui.today.TodayViewModel
 import com.dailyprogress.app.ui.workspace.EntryEditorScreen
+import com.dailyprogress.app.ui.workspace.ArtifactEditorScreen
+import com.dailyprogress.app.ui.workspace.ArtifactEditorViewModel
 import com.dailyprogress.app.ui.workspace.ArtifactScreen
 import com.dailyprogress.app.ui.workspace.ArtifactViewModel
 import com.dailyprogress.app.ui.workspace.EntryDetailScreen
@@ -217,7 +219,16 @@ fun AppNavHost(navController: NavHostController, container: AppContainer, modifi
                 viewModel = vm,
                 onBack = { navController.popBackStack() },
                 onOpenEntry = { navController.navigate(Routes.entryDetail(it)) { launchSingleTop = true } },
+                onEdit = { navController.navigate(Routes.artifactEdit(artifactId)) { launchSingleTop = true } },
             )
+        }
+        composable(
+            Routes.ARTIFACT_EDIT,
+            arguments = listOf(navArgument("artifactId") { type = NavType.LongType }),
+        ) { entry ->
+            val artifactId = requireNotNull(entry.arguments).getLong("artifactId")
+            val vm: ArtifactEditorViewModel = viewModel(factory = viewModelFactory { initializer { container.artifactEditorViewModel(artifactId) } })
+            ArtifactEditorScreen(vm, onDone = { navController.popBackStack() })
         }
         composable(Routes.TRASH) {
             // 入口在数据页里（任务 10）

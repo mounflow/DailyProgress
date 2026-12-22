@@ -15,6 +15,8 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performClick
 import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
@@ -328,5 +330,36 @@ class AppShellTest {
         compose.onNodeWithContentDescription("返回").performClick()
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("page-chat").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("讨论：C语言笔记").assertIsDisplayed()
+    }
+
+    @Test fun `an artifact can be edited and shows the new text`() {
+        val container = (compose.activity.application as DailyProgressApp).container
+        val now = Instant.now()
+        runBlocking {
+            val id = container.workspaceRepository.save(com.dailyprogress.app.domain.model.WorkspaceEntry(title = "C语言笔记", content = "malloc", createdAt = now, updatedAt = now))
+            container.artifactRepository.save(
+                com.dailyprogress.app.domain.model.Artifact(title = "输入框的取舍", content = "# 旧正文", type = com.dailyprogress.app.domain.model.ArtifactType.TECH_NOTE, sourceEntryIds = listOf(id), createdAt = now, updatedAt = now),
+            )
+        }
+        compose.onNodeWithTag("tab-workspace").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("workspace-tab-artifacts").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("workspace-tab-artifacts").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("artifact-row-1").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("artifact-row-1").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("artifact-edit").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("artifact-edit").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("artifact-editor-content").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("page-artifact-editor").assertIsDisplayed()
+        compose.onNodeWithTag("artifact-editor-title").assertTextEquals("输入框的取舍")
+        compose.onNodeWithTag("artifact-editor-content").assertTextEquals("# 旧正文")
+        compose.onNodeWithTag("artifact-editor-title").performTextReplacement("输入框的取舍（改）")
+        compose.onNodeWithTag("artifact-editor-content").performTextReplacement("# 新正文\n\n**加粗**的结论")
+        compose.onNodeWithTag("artifact-editor-save").performClick()
+        // 存好了回到成果页：新的标题和按 Markdown 排版的正文
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("page-artifact").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("输入框的取舍（改）").assertIsDisplayed()
+        compose.onNodeWithTag("markdown-0").assertTextEquals("新正文")
+        compose.onNodeWithTag("markdown-1").assertTextEquals("加粗的结论")
+        compose.onNodeWithText("# 旧正文").assertDoesNotExist()
     }
 }

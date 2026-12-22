@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -30,7 +29,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -40,6 +38,7 @@ import com.dailyprogress.app.ui.components.AppCard
 import com.dailyprogress.app.ui.components.AppTopBar
 import com.dailyprogress.app.ui.components.Chevron
 import com.dailyprogress.app.ui.components.ConfirmDialog
+import com.dailyprogress.app.ui.components.MarkdownText
 import com.dailyprogress.app.ui.components.PillButton
 import com.dailyprogress.app.ui.components.PillKind
 import com.dailyprogress.app.ui.theme.Dimens
@@ -49,6 +48,7 @@ import java.time.ZoneId
 
 data class ArtifactActions(
     val onBack: () -> Unit = {},
+    val onEdit: () -> Unit = {},              // 去编辑页
     val onExport: () -> Unit = {},
     val onDelete: () -> Unit = {},            // 先问一句
     val onConfirmDelete: () -> Unit = {},
@@ -59,7 +59,7 @@ data class ArtifactActions(
 private const val MARKDOWN = "text/markdown"
 
 @Composable
-fun ArtifactScreen(viewModel: ArtifactViewModel, onBack: () -> Unit, onOpenEntry: (Long) -> Unit) {
+fun ArtifactScreen(viewModel: ArtifactViewModel, onBack: () -> Unit, onOpenEntry: (Long) -> Unit, onEdit: () -> Unit) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     LaunchedEffect(state.done) { if (state.done) onBack() }
 
@@ -73,6 +73,7 @@ fun ArtifactScreen(viewModel: ArtifactViewModel, onBack: () -> Unit, onOpenEntry
         state,
         ArtifactActions(
             onBack = onBack,
+            onEdit = onEdit,
             onExport = { state.detail?.let { launcher.launch(WorkspaceMarkdown.artifactFileName(it.artifact)) } },
             onDelete = viewModel::requestDelete,
             onConfirmDelete = viewModel::delete,
@@ -83,8 +84,8 @@ fun ArtifactScreen(viewModel: ArtifactViewModel, onBack: () -> Unit, onOpenEntry
 }
 
 /**
- * 成果详情（设计文档 4.7）：一张卡片——标题、“类型 · 保存日期”、“来源：n 条记录”每条一行（点回原记录，记录删了就不能力）、正文。
- * 正文现在按纯文本显示；Markdown 排版和“编辑”在计划（三）。最下面一排导出、删除。
+ * 成果详情（设计文档 4.7）：一张卡片——标题、“类型 · 保存日期”、“来源：n 条记录”每条一行（点回原记录，记录删了就不能力）、
+ * 正文（按 Markdown 排版）。最下面一排三个胶囊：编辑、导出、删除。
  */
 @Composable
 fun ArtifactContent(state: ArtifactDetailUiState, actions: ArtifactActions) {
@@ -143,16 +144,12 @@ fun ArtifactContent(state: ArtifactDetailUiState, actions: ArtifactActions) {
                     }
                 }
                 Spacer(Modifier.height(14.dp))
-                // 纯文本，原样；可以长按选中复制
-                SelectionContainer {
-                    Text(
-                        artifact.content, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.W400), color = scheme.onSurface,
-                        modifier = Modifier.fillMaxWidth().testTag("artifact-body"),
-                    )
-                }
+                // 按 Markdown 排版（标题、列表、粗体、代码）；可以长按选中复制
+                MarkdownText(artifact.content, Modifier.fillMaxWidth().testTag("artifact-body"))
             }
             Spacer(Modifier.height(16.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                PillButton("编辑", actions.onEdit, Modifier.weight(1f).testTag("artifact-edit"))
                 PillButton("导出", actions.onExport, Modifier.weight(1f).testTag("artifact-export"))
                 PillButton("删除", actions.onDelete, Modifier.weight(1f).testTag("artifact-delete"), PillKind.DANGER)
             }
