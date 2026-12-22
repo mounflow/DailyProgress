@@ -4,6 +4,9 @@ import android.content.ContentValues
 import android.database.sqlite.SQLiteDatabase
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import com.dailyprogress.app.data.db.entity.AiProviderEntity
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Before
@@ -48,6 +51,24 @@ class AppDatabaseTest {
         put("conversation_id", conversationId); put("created_at", 1L); put("updated_at", 1L)
     }
     private fun count(table: String) = sqlite.query("SELECT COUNT(*) FROM $table").use { it.moveToFirst(); it.getInt(0) }
+
+    private fun provider(name: String, key: String?) = AiProviderEntity(
+        name = name, protocol = "openai_compat", baseUrl = "https://$name.example/v1", encryptedApiKey = key, models = """["m1","m2"]""", defaultModel = "m1", createdAt = 1L,
+    )
+
+    @Test fun `providers are kept oldest first and can be changed and removed`() = runBlocking {
+        val dao = db.aiDao()
+        val first = dao.insertProvider(provider("甲", "e1"))
+        val second = dao.insertProvider(provider("乙", null))
+        assertEquals(listOf("甲", "乙"), dao.observeProviders().first().map { it.name })
+        dao.updateProvider(dao.provider(first)!!.copy(name = "丙", encryptedApiKey = "e9"))
+        assertEquals("丙", dao.provider(first)!!.name)
+        assertEquals("e9", dao.provider(first)!!.encryptedApiKey)
+        assertEquals(null, dao.provider(second)!!.encryptedApiKey)
+        assertEquals(null, dao.provider(99))
+        dao.deleteProvider(first)
+        assertEquals(listOf("乙"), dao.observeProviders().first().map { it.name })
+    }
 
     @Test fun `the database has the nine tables`() {
         val tables = mutableListOf<String>()

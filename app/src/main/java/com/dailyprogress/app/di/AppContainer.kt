@@ -1,14 +1,25 @@
 package com.dailyprogress.app.di
 
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import com.dailyprogress.app.ai.AiService
+import com.dailyprogress.app.ai.AiServiceImpl
+import com.dailyprogress.app.ai.provider.OpenAiCompatAdapter
 import com.dailyprogress.app.data.db.AppDatabase
 import com.dailyprogress.app.data.export.BackupCodec
 import com.dailyprogress.app.data.export.BackupStoreImpl
+import com.dailyprogress.app.data.prefs.AppSettingsRepositoryImpl
+import com.dailyprogress.app.data.repository.AiConfigRepositoryImpl
+import com.dailyprogress.app.data.security.ApiKeyCipher
+import com.dailyprogress.app.data.security.KeyProvider
+import com.dailyprogress.app.data.security.KeystoreKeyProvider
 import com.dailyprogress.app.data.repository.ArtifactRepositoryImpl
 import com.dailyprogress.app.data.repository.ConversationRepositoryImpl
 import com.dailyprogress.app.data.repository.PlanRepositoryImpl
 import com.dailyprogress.app.data.repository.ProgressRepositoryImpl
 import com.dailyprogress.app.data.repository.TaskRepositoryImpl
 import com.dailyprogress.app.data.repository.WorkspaceRepositoryImpl
+import com.dailyprogress.app.domain.repository.AiConfigRepository
 import com.dailyprogress.app.domain.repository.AppSettingsRepository
 import com.dailyprogress.app.domain.repository.ArtifactRepository
 import com.dailyprogress.app.domain.repository.ConversationRepository
@@ -55,10 +66,17 @@ class AppContainer(
     val database: AppDatabase,
     val clock: Clock = Clock.systemDefaultZone(),
     private val computeDispatcher: CoroutineDispatcher = Dispatchers.Default,
-    val settings: AppSettingsRepository,
+    settingsStore: DataStore<Preferences>,
+    keyProvider: KeyProvider = KeystoreKeyProvider,
+    aiService: AiService = AiServiceImpl(OpenAiCompatAdapter()),
     /** 这个容器关掉时要跟着收掉的东西（测试里是设置文件的写入协程）。应用里不用关，所以是空的 */
     private val release: () -> Unit = {},
 ) {
+    /** 本机的设置文件：草稿和 AI 的配置（当前服务商、当前模型、关键词开关）共用这一个 */
+    val settings: AppSettingsRepository = AppSettingsRepositoryImpl(settingsStore)
+    val aiConfigRepository: AiConfigRepository = AiConfigRepositoryImpl(database.aiDao(), ApiKeyCipher(keyProvider), settingsStore, computeDispatcher, clock)
+    val aiService: AiService = aiService
+
     val planRepository: PlanRepository = PlanRepositoryImpl(database, clock)
     val progressRepository: ProgressRepository = ProgressRepositoryImpl(database.progressDao(), clock)
     val taskRepository: TaskRepository = TaskRepositoryImpl(database.taskDao(), clock)

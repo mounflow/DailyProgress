@@ -7,6 +7,7 @@ import androidx.room.Update
 import com.dailyprogress.app.data.db.entity.AiArtifactEntity
 import com.dailyprogress.app.data.db.entity.AiConversationEntity
 import com.dailyprogress.app.data.db.entity.AiMessageEntity
+import com.dailyprogress.app.data.db.entity.AiProviderEntity
 import kotlinx.coroutines.flow.Flow
 
 /** 成果、对话、消息、服务商。计划（二）只用到成果的全部和对话的读；对话和消息的写、服务商，在计划（三）里补 */
@@ -31,6 +32,14 @@ interface AiDao {
 
     // 备份用的：整表读（成果含回收站里的）、整表删、整表写；还有按 id 取一条消息
     @Query("SELECT * FROM ai_message WHERE id = :id") suspend fun message(id: Long): AiMessageEntity?
+
+    // 服务商：创建早的在前
+    @Insert suspend fun insertProvider(provider: AiProviderEntity): Long
+    @Update suspend fun updateProvider(provider: AiProviderEntity)
+    @Query("DELETE FROM ai_provider WHERE id = :id") suspend fun deleteProvider(id: Long)
+    @Query("SELECT * FROM ai_provider WHERE id = :id") suspend fun provider(id: Long): AiProviderEntity?
+    @Query("SELECT * FROM ai_provider ORDER BY id") suspend fun providers(): List<AiProviderEntity>
+    @Query("SELECT * FROM ai_provider ORDER BY id") fun observeProviders(): Flow<List<AiProviderEntity>>
     @Query("SELECT * FROM ai_artifact ORDER BY id") suspend fun allArtifacts(): List<AiArtifactEntity>
     @Query("SELECT * FROM ai_conversation ORDER BY id") suspend fun allConversations(): List<AiConversationEntity>
     @Query("SELECT * FROM ai_message ORDER BY id") suspend fun allMessages(): List<AiMessageEntity>
