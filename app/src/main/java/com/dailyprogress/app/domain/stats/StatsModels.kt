@@ -69,6 +69,8 @@ data class PlanStats(
     val partial: Int,
     val totalValue: Double?,
     val stageProgress: Double?,
+    /** 这个计划的排期一句话，比如“每天 · 50 个”“每周一三五”：这一段最后一天生效的那个版本 */
+    val schedule: String = "",
 )
 
 data class PeriodStats(

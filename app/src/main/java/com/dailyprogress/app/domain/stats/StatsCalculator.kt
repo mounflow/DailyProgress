@@ -137,6 +137,8 @@ object StatsCalculator {
                     partial = dailyPartial,
                     totalValue = totalValue,
                     stageProgress = stageProgress(h, today),
+                    // 用这一段最后一天生效的那个版本；将来的日子算到今天为止
+                    schedule = ScheduleRules.effective(h, effectiveTo)?.config?.let(Formatting::scheduleSummary) ?: "",
                 )
                 if (totalValue != null) {
                     val unit = config.valueType.displayUnit(config.unit)

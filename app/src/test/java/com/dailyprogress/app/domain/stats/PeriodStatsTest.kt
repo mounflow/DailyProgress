@@ -19,12 +19,22 @@ class PeriodStatsTest {
     private fun period(from: LocalDate, to: LocalDate, today: LocalDate, histories: List<PlanHistory>, tasks: List<Task> = emptyList()) =
         StatsCalculator.periodStats(from, to, today, histories, tasks)
 
+    @Test fun `plan stats carry a schedule line`() {
+        // 用这一段最后一天生效的那个版本；将来的日子算到今天为止
+        val changed = history(
+            d("2026-12-01") to config(valueType = ValueType.COUNT, unit = "个", targetValue = 50.0),
+            d("2026-12-18") to config(scheduleType = ScheduleType.WEEKLY_DAYS, weekDays = setOf(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY, DayOfWeek.FRIDAY)),
+        )
+        assertEquals("每天 · 50 个", period(d("2026-12-14"), d("2026-12-20"), thursday, listOf(changed)).plans.single().schedule)
+        assertEquals("每周一三五", period(d("2026-12-14"), d("2026-12-20"), d("2026-12-20"), listOf(changed)).plans.single().schedule)
+    }
+
     @Test fun `a daily plan is due on each active day up to today`() {
         val h = history(started, logs = logs(1, d("2026-12-14") to null, d("2026-12-15") to null))
         val s = period(d("2026-12-14"), d("2026-12-20"), thursday, listOf(h))
         assertEquals(4, s.due)
         assertEquals(2, s.done)
-        assertEquals(PlanStats(1, "计划", ScheduleType.DAILY, ValueType.NONE, null, null, 4, 2, 0, null, null), s.plans.single())
+        assertEquals(PlanStats(1, "计划", ScheduleType.DAILY, ValueType.NONE, null, null, 4, 2, 0, null, null, schedule = "每天"), s.plans.single())
     }
 
     @Test fun `a finished plan keeps its history`() {
@@ -60,7 +70,7 @@ class PeriodStatsTest {
     @Test fun `partial records count in totals but not in the rate`() {
         val h = history(d("2026-12-01") to config(valueType = ValueType.COUNT, unit = "个", targetValue = 50.0), logs = logs(1, d("2026-12-14") to 30.0, d("2026-12-15") to 30.0))
         val s = period(d("2026-12-14"), d("2026-12-20"), thursday, listOf(h))
-        assertEquals(PlanStats(1, "计划", ScheduleType.DAILY, ValueType.COUNT, "个", 50.0, 4, 0, 2, 60.0, null), s.plans.single())
+        assertEquals(PlanStats(1, "计划", ScheduleType.DAILY, ValueType.COUNT, "个", 50.0, 4, 0, 2, 60.0, null, schedule = "每天 · 50 个"), s.plans.single())
         assertEquals(0, s.done)
         assertEquals(listOf(UnitTotal("个", 60.0)), s.totals)
     }
