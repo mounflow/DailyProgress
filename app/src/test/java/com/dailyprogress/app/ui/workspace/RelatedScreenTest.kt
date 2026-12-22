@@ -9,6 +9,7 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -48,14 +49,28 @@ class RelatedScreenTest {
 
     private fun entry(id: Long, title: String?, content: String = "正文") = WorkspaceEntry(id = id, title = title, content = content, createdAt = Instant.EPOCH, updatedAt = Instant.EPOCH)
     private fun candidate(id: Long, title: String?, hits: EntryHits = EntryHits()) = RelatedEntry(entry(id, title), 5, hits)
-    private fun state(candidates: List<RelatedEntry>, checked: Set<Long> = emptySet(), loading: Boolean = false) =
-        RelatedUiState(result = RelatedResult(entry(1, "当前这条", "当前正文"), candidates), checked = checked, loading = loading)
+    private fun state(
+        candidates: List<RelatedEntry>, checked: Set<Long> = emptySet(), loading: Boolean = false,
+        aiLoading: Boolean = false, aiKeywords: List<String> = emptyList(), aiFailed: Boolean = false,
+        askConsent: Boolean = false, aiConfigured: Boolean = false,
+    ) = RelatedUiState(
+        result = RelatedResult(entry(1, "当前这条", "当前正文"), candidates), checked = checked, loading = loading,
+        aiLoading = aiLoading, aiKeywords = aiKeywords, aiFailed = aiFailed, askConsent = askConsent, aiConfigured = aiConfigured,
+    )
 
     private class Recorder {
         var back = 0
+        var configureAi = 0
+        var consent = 0
+        var decline = 0
         val toggled = mutableListOf<Long>()
         val opened = mutableListOf<Long>()
-        fun actions() = RelatedActions(onBack = { back++ }, onToggle = { toggled += it }, onOpenEntry = { opened += it })
+        val discussTogether = mutableListOf<List<Long>>()
+        fun actions() = RelatedActions(
+            onBack = { back++ }, onToggle = { toggled += it }, onOpenEntry = { opened += it },
+            onDiscussTogether = { discussTogether += it }, onConfigureAi = { configureAi++ },
+            onConsent = { consent++ }, onDeclineConsent = { decline++ },
+        )
     }
 
     private fun show(s: RelatedUiState, r: Recorder = Recorder(), fontScale: Float = 1f) {
@@ -94,7 +109,7 @@ class RelatedScreenTest {
         compose.onNodeWithText("词 · malloc").assertIsDisplayed()
         compose.onNodeWithText("词 · free").assertIsDisplayed()
         compose.onNodeWithText("词 · 链表").assertIsDisplayed()
-        compose.onNodeWithText("关键词 · 泄漏").assertIsDisplayed()
+        compose.onNodeWithText("AI · 泄漏").assertIsDisplayed()
         compose.onNodeWithText("当前这条").assertDoesNotExist()       // 当前这条不在候选里
     }
 
@@ -183,5 +198,62 @@ class RelatedScreenTest {
         val b = box(8).getBoundsInRoot()
         assertEquals(40.dp, b.right - b.left)
         assertEquals(40.dp, b.bottom - b.top)
+    }
+
+    @Test fun `candidates show ai keywords`() {
+        show(state(listOf(candidate(8, "输入框的取舍", EntryHits(tags = listOf("Compose"), keywords = listOf("泄漏")))), aiKeywords = listOf("泄漏"), aiConfigured = true))
+        compose.onNodeWithText("AI · 泄漏").assertIsDisplayed()
+        compose.onNodeWithText("找到 1 条相关记录 · 用了 AI 提取的关键词 · 最多一起讨论 4 条").assertIsDisplayed()
+    }
+
+    @Test fun `the consent notice comes first`() {
+        val r = Recorder()
+        show(state(six, askConsent = true, aiConfigured = true), r)
+        compose.onNodeWithText("会把这条记录的前 2000 字发给 AI 提取关键词，不会发送其他记录。").assertIsDisplayed()
+        compose.onNodeWithTag("related-consent-cancel").performClick()
+        compose.runOnIdle { assertEquals(1, r.decline) }
+        assertEquals(0, r.consent)
+        compose.onNodeWithTag("related-consent-continue").performClick()
+        compose.runOnIdle { assertEquals(1, r.consent) }
+    }
+
+    @Test fun `discuss together needs one checked entry`() {
+        val r = Recorder()
+        show(state(six, aiConfigured = true), r)
+        compose.onNodeWithTag("related-configure-ai").assertDoesNotExist()
+        compose.onNodeWithTag("related-discuss").assertIsDisplayed().assertTextEquals("一起讨论").assertIsNotEnabled()
+        compose.onNodeWithTag("related-discuss").performClick()
+        assertEquals(emptyList<List<Long>>(), r.discussTogether)
+        // 在候选下面
+        val list = compose.onNodeWithTag("related-candidate-7").getBoundsInRoot().bottom
+        assertTrue(list < compose.onNodeWithTag("related-discuss").getBoundsInRoot().top)
+    }
+
+    @Test fun `discuss together sends the checked entries in candidate order`() {
+        val r = Recorder()
+        show(state(six, checked = setOf(7L, 3L), aiConfigured = true), r)
+        compose.onNodeWithTag("related-discuss").assertIsEnabled().performClick()
+        compose.runOnIdle { assertEquals(listOf(listOf(3L, 7L)), r.discussTogether) }
+    }
+
+    @Test fun `without ai the bottom button configures`() {
+        val r = Recorder()
+        show(state(six), r)
+        compose.onNodeWithTag("related-discuss").assertDoesNotExist()
+        compose.onNodeWithTag("related-configure-ai").assertIsDisplayed().assertTextEquals("配置 AI").performClick()
+        assertEquals(1, r.configureAi)
+    }
+
+    @Test fun `a failed extraction says so`() {
+        show(state(six, aiFailed = true, aiConfigured = true))
+        compose.onNodeWithTag("related-ai-note").assertIsDisplayed().assertTextEquals("AI 关键词没有提取出来")
+        compose.onNodeWithTag("related-candidate-2").assertIsDisplayed()      // 本机的候选照旧
+        compose.onNodeWithText("用了 AI 提取的关键词", substring = true).assertDoesNotExist()
+    }
+
+    @Test fun `an extraction in progress says so`() {
+        show(state(six, aiLoading = true, aiConfigured = true))
+        compose.onNodeWithTag("related-ai-note").assertIsDisplayed().assertTextEquals("正在用 AI 提取关键词…")
+        compose.onNodeWithTag("related-ai-note").assertIsDisplayed()
     }
 }

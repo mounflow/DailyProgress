@@ -119,9 +119,9 @@ class AppContainer(
     fun stageGoalViewModel(planId: Long): StageGoalViewModel = StageGoalViewModel(planId, observeStageGoal, clock)
     fun entryEditorViewModel(entryId: Long?): EntryEditorViewModel = EntryEditorViewModel(entryId, workspaceRepository, settings, clock)
     fun workspaceViewModel(): WorkspaceViewModel = WorkspaceViewModel(observeWorkspace, clock)
-    fun entryDetailViewModel(entryId: Long): EntryDetailViewModel = EntryDetailViewModel(entryId, observeEntryDetail, workspaceRepository, clock)
+    fun entryDetailViewModel(entryId: Long): EntryDetailViewModel = EntryDetailViewModel(entryId, observeEntryDetail, workspaceRepository, clock, aiConfigRepository)
     val findRelated = FindRelated(workspaceRepository, computeDispatcher)
-    fun relatedViewModel(entryId: Long): RelatedViewModel = RelatedViewModel(entryId, findRelated)
+    fun relatedViewModel(entryId: Long): RelatedViewModel = RelatedViewModel(entryId, findRelated, relatedKeywords)
 
     val observeArtifactDetail = ObserveArtifactDetail(artifactRepository, workspaceRepository)
     val exportWorkspace = ExportWorkspace(workspaceRepository, artifactRepository)

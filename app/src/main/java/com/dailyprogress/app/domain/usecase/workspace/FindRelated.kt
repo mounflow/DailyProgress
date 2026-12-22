@@ -29,9 +29,9 @@ class FindRelated(
         RelatedResult(current, EntryMatcher.related(current, workspace.observeEntries().first(), aiKeywords))
     }
 
-    /** 候选跟着记录变：添了一条、改了一条都会重新给。当前这条进了回收站或删掉了是 null */
-    fun observe(entryId: Long): Flow<RelatedResult?> = combine(workspace.observeEntry(entryId), workspace.observeEntries()) { current, entries ->
-        current?.let { RelatedResult(it, EntryMatcher.related(it, entries)) }
+    /** 候选跟着记录和 AI 关键词变：添了一条、改了一条都会重新给。当前这条进了回收站或删掉了是 null（observeEntry 只给没进回收站的） */
+    fun observe(entryId: Long, aiKeywords: List<String> = emptyList()): Flow<RelatedResult?> = combine(workspace.observeEntry(entryId), workspace.observeEntries()) { current, entries ->
+        current?.let { RelatedResult(it, EntryMatcher.related(it, entries, aiKeywords)) }
     }.flowOn(computeDispatcher)
 
     private suspend fun live(entryId: Long) = workspace.get(entryId)?.takeIf { it.deletedAt == null }

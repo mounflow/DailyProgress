@@ -39,17 +39,23 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dailyprogress.app.domain.model.Artifact
+import com.dailyprogress.app.domain.model.ArtifactType
 import com.dailyprogress.app.domain.model.ConversationSummary
 import com.dailyprogress.app.domain.model.EntryRules
 import com.dailyprogress.app.domain.stats.Formatting
+import com.dailyprogress.app.domain.stats.ItemState
 import com.dailyprogress.app.domain.usecase.workspace.EntryDetailData
 import com.dailyprogress.app.domain.workspace.EntryMarkdown
 import com.dailyprogress.app.domain.workspace.EntryHits
+import com.dailyprogress.app.ui.components.AppBottomSheet
 import com.dailyprogress.app.ui.components.AppCard
 import com.dailyprogress.app.ui.components.AppTopBar
 import com.dailyprogress.app.ui.components.Chevron
+import com.dailyprogress.app.ui.components.ChipButton
+import com.dailyprogress.app.ui.components.ChipText
 import com.dailyprogress.app.ui.components.ConfirmDialog
 import com.dailyprogress.app.ui.components.GreyTag
+import com.dailyprogress.app.ui.components.ListRow
 import com.dailyprogress.app.ui.components.MiniTag
 import com.dailyprogress.app.ui.components.PillButton
 import com.dailyprogress.app.ui.components.PillKind
@@ -74,6 +80,13 @@ data class EntryDetailActions(
     val onOpenArtifact: (Long) -> Unit = {},
     val onOpenConversation: (Long) -> Unit = {},
     val onFindRelated: () -> Unit = {},
+    val onDiscuss: () -> Unit = {},            // 配置了 AI 才有
+    val onConfigureAi: () -> Unit = {},
+    val onOpenOrganize: () -> Unit = {},       // “整理”：先弹“整理成”
+    val onPickType: (ArtifactType) -> Unit = {},
+    val onTogglePick: (Long) -> Unit = {},
+    val onStartOrganize: () -> Unit = {},
+    val onCloseOrganize: () -> Unit = {},
 )
 
 @Composable
@@ -85,6 +98,9 @@ fun EntryDetailScreen(
     onOpenArtifact: (Long) -> Unit,
     onOpenConversation: (Long) -> Unit,
     onFindRelated: () -> Unit,
+    onDiscuss: () -> Unit,
+    onOrganize: (ArtifactType, List<Long>) -> Unit,
+    onConfigureAi: () -> Unit,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     LaunchedEffect(state.done) { if (state.done) onBack() }
@@ -110,6 +126,13 @@ fun EntryDetailScreen(
             onOpenArtifact = onOpenArtifact,
             onOpenConversation = onOpenConversation,
             onFindRelated = onFindRelated,
+            onDiscuss = onDiscuss,
+            onConfigureAi = onConfigureAi,
+            onOpenOrganize = viewModel::openOrganize,
+            onPickType = viewModel::pickType,
+            onTogglePick = viewModel::togglePick,
+            onStartOrganize = { viewModel.organizeRequest()?.let { (type, ids) -> onOrganize(type, ids) } },
+            onCloseOrganize = viewModel::closeOrganize,
         ),
     )
 }
@@ -119,7 +142,7 @@ private val CLOCK: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
 
 /**
  * 记录详情：顶栏“记录”；一张卡片是记录自己（名字、什么时候建的什么时候改的、分类和标签、正文按纯文本原样）；
- * 下面是“找相关记录”（计划（三）在这排加上讨论、整理），再依次是“可能相关”（本机匹配，够格的才有）、“成果 n”、“对话 n”（有才显示）；
+ * 下面一排：配置了 AI 是“讨论”“找相关记录”“整理”，没配置是“找相关记录”“配置 AI”；再依次是“可能相关”（本机匹配，够格的才有）、“成果 n”、“对话 n”（有才显示）；
  * 最下面一排编辑、导出、删除。
  * 记录不在了：中间一句“这条记录不在了”。
  */
@@ -149,8 +172,15 @@ fun EntryDetailContent(state: EntryDetailUiState, actions: EntryDetailActions) {
             EntryCard(data, state.today)
             Spacer(Modifier.height(Dimens.cardGap))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                // 计划（三）在这排里加上“讨论”“整理”（没配置 AI 时是一个“配置 AI”）
-                PillButton("找相关记录", actions.onFindRelated, Modifier.weight(1f).testTag("detail-related"))
+                if (state.aiConfigured) {
+                    // “找相关记录”字多：给它宽一点，窄屏加大字体也放得下
+                    PillButton("讨论", actions.onDiscuss, Modifier.weight(1f).testTag("detail-discuss"), PillKind.TONAL)
+                    PillButton("找相关记录", actions.onFindRelated, Modifier.weight(1.8f).testTag("detail-related"))
+                    PillButton("整理", actions.onOpenOrganize, Modifier.weight(1f).testTag("detail-organize"))
+                } else {
+                    PillButton("找相关记录", actions.onFindRelated, Modifier.weight(1f).testTag("detail-related"))
+                    PillButton("配置 AI", actions.onConfigureAi, Modifier.weight(1f).testTag("detail-configure-ai"))
+                }
             }
             if (data.related.isNotEmpty()) {
                 Section("可能相关", "本机匹配") {
@@ -196,6 +226,44 @@ fun EntryDetailContent(state: EntryDetailUiState, actions: EntryDetailActions) {
             title = "删除这条记录？", text = "30 天内可以在回收站恢复。", confirmLabel = "删除",
             onConfirm = actions.onConfirmDelete, onDismiss = actions.onCancelDelete, destructive = true,
         )
+    }
+    state.organize?.let { sheet ->
+        OrganizeSheet(sheet, actions.onPickType, actions.onTogglePick, actions.onStartOrganize, actions.onCloseOrganize)
+    }
+}
+
+/**
+ * “整理成”的弹层：六种成果类型一排小标签（单选，一开始是技术笔记）；可能相关的记录一行一条、带勾选框（可以多选，也可以一条不选）；
+ * 最下面“开始整理”
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun OrganizeSheet(sheet: OrganizeState, onPickType: (ArtifactType) -> Unit, onTogglePick: (Long) -> Unit, onStart: () -> Unit, onDismiss: () -> Unit) {
+    AppBottomSheet("整理成", onDismiss = onDismiss) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            ArtifactType.organizeTypes.forEach { type ->
+                val on = type == sheet.type
+                ChipButton(selected = on, onClick = { onPickType(type) }, modifier = Modifier.testTag("organize-type-${type.name}")) { ChipText(type.label, on) }
+            }
+        }
+        if (sheet.related.isNotEmpty()) {
+            Spacer(Modifier.height(16.dp))
+            Text("可能相关", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.height(4.dp))
+            sheet.related.forEach { related ->
+                val id = related.entry.id
+                ListRow(
+                    title = EntryRules.displayName(related.entry.title, related.entry.content),
+                    circle = true,
+                    state = if (id in sheet.picked) ItemState.DONE else null,
+                    onCircleClick = { onTogglePick(id) },
+                    onClick = { onTogglePick(id) },
+                    modifier = Modifier.testTag("organize-pick-$id"),
+                )
+            }
+        }
+        Spacer(Modifier.height(16.dp))
+        PillButton("开始整理", onStart, Modifier.fillMaxWidth().testTag("organize-start"), PillKind.SOLID)
     }
 }
 

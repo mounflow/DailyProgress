@@ -13,7 +13,12 @@ enum class ArtifactType(val label: String) {
     OPEN_QUESTIONS("待研究问题"),
     STAGE_REFLECTION("阶段性思考总结"),
     DAILY_REVIEW("每日复盘"),
-    WEEKLY_REVIEW("每周复盘"),
+    WEEKLY_REVIEW("每周复盘");
+
+    companion object {
+        /** “整理成”里能选的类型：六种，复盘那两种从复盘、看板入口出，不在这里选 */
+        val organizeTypes: List<ArtifactType> = entries.filter { it != DAILY_REVIEW && it != WEEKLY_REVIEW }
+    }
 }
 
 /**

@@ -2,7 +2,10 @@ package com.dailyprogress.app.ui.workspace
 
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -10,6 +13,8 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.click
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -25,6 +30,7 @@ import com.dailyprogress.app.domain.workspace.RelatedEntry
 import com.dailyprogress.app.ui.assertColour
 import com.dailyprogress.app.ui.fitsOnOneLine
 import com.dailyprogress.app.ui.midY
+import com.dailyprogress.app.ui.px
 import com.dailyprogress.app.ui.pxAt
 import com.dailyprogress.app.ui.textColorOf
 import com.dailyprogress.app.ui.theme.DailyProgressTheme
@@ -68,7 +74,8 @@ class EntryDetailScreenTest {
     private fun loaded(
         e: WorkspaceEntry = entry(5, "C语言笔记", body, category = "技术", tags = listOf("C语言", "Linux"), updated = at("2026-12-19", 21, 30)),
         related: List<RelatedEntry> = emptyList(), artifacts: List<Artifact> = emptyList(), conversations: List<ConversationSummary> = emptyList(),
-    ) = EntryDetailUiState(data = EntryDetailData(e, related, artifacts, conversations), loading = false, today = today)
+        aiConfigured: Boolean = false, organize: OrganizeState? = null,
+    ) = EntryDetailUiState(data = EntryDetailData(e, related, artifacts, conversations), loading = false, today = today, aiConfigured = aiConfigured, organize = organize)
 
     private class Recorder {
         var back = 0
@@ -77,6 +84,13 @@ class EntryDetailScreenTest {
         var delete = 0
         var cancelDelete = 0
         var findRelated = 0
+        var discuss = 0
+        var configureAi = 0
+        var openOrganize = 0
+        var startOrganize = 0
+        var closeOrganize = 0
+        val pickedTypes = mutableListOf<ArtifactType>()
+        val toggledPicks = mutableListOf<Long>()
         val openedEntries = mutableListOf<Long>()
         val openedArtifacts = mutableListOf<Long>()
         val openedConversations = mutableListOf<Long>()
@@ -85,6 +99,9 @@ class EntryDetailScreenTest {
             onCancelDelete = { cancelDelete++ },
             onOpenEntry = { openedEntries += it }, onOpenArtifact = { openedArtifacts += it }, onOpenConversation = { openedConversations += it },
             onFindRelated = { findRelated++ },
+            onDiscuss = { discuss++ }, onConfigureAi = { configureAi++ },
+            onOpenOrganize = { openOrganize++ }, onPickType = { pickedTypes += it }, onTogglePick = { toggledPicks += it },
+            onStartOrganize = { startOrganize++ }, onCloseOrganize = { closeOrganize++ },
         )
     }
 
@@ -151,7 +168,7 @@ class EntryDetailScreenTest {
         compose.onNodeWithText("分类 · 技术").assertIsDisplayed()
         compose.onNodeWithText("词 · malloc").assertIsDisplayed()
         compose.onNodeWithText("词 · free").assertIsDisplayed()
-        compose.onNodeWithText("关键词 · 泄漏").assertIsDisplayed()          // AI 给的关键词（计划（三）才用得上）
+        compose.onNodeWithText("AI · 泄漏").assertIsDisplayed()              // AI 给的关键词（只有 AI 提取得出的）
         compose.onNodeWithTag("related-8").performClick()
         assertEquals(listOf(8L), r.openedEntries)
     }
@@ -205,15 +222,77 @@ class EntryDetailScreenTest {
         assertColour(LightColors.error, textColorOf(ut("删除")), "删除的字")
     }
 
-    @Test fun `the find related pill sits between the entry and the rest and calls back`() {
+    @Test fun `with ai the three actions sit in one row`() {
         val r = Recorder()
-        show(loaded(related = listOf(RelatedEntry(entry(8, "另一条", "正文"), 5, EntryHits(tags = listOf("C语言"))))), r)
-        compose.onNodeWithTag("detail-related").assertIsDisplayed().assertTextEquals("找相关记录").performClick()
+        show(loaded(aiConfigured = true, related = listOf(RelatedEntry(entry(8, "另一条", "正文"), 5, EntryHits(tags = listOf("C语言"))))), r)
+        val discuss = compose.onNodeWithTag("detail-discuss").assertIsDisplayed().assertTextEquals("讨论")
+        val related = compose.onNodeWithTag("detail-related").assertIsDisplayed().assertTextEquals("找相关记录")
+        val organize = compose.onNodeWithTag("detail-organize").assertIsDisplayed().assertTextEquals("整理")
+        compose.onNodeWithTag("detail-configure-ai").assertDoesNotExist()
+        discuss.performClick()
+        related.performClick()
+        organize.performClick()
+        assertEquals(1, r.discuss)
         assertEquals(1, r.findRelated)
+        assertEquals(1, r.openOrganize)
         val card = u("detail-name").getBoundsInRoot().bottom
-        val pill = compose.onNodeWithTag("detail-related").getBoundsInRoot()
-        val related = compose.onNodeWithTag("related-8").getBoundsInRoot().top
-        assertTrue("胶囊在记录卡片下面、可能相关上面", card < pill.top && pill.bottom < related)
+        val d = discuss.getBoundsInRoot()
+        val rel = related.getBoundsInRoot()
+        val org = organize.getBoundsInRoot()
+        val list = compose.onNodeWithTag("related-8").getBoundsInRoot().top
+        assertTrue("胶囊在记录卡片下面、可能相关上面", card < d.top && d.bottom < list)
+        // 三个排在一行，中间各隔 8dp；“讨论”和“整理”一样宽，“找相关记录”字多、宽一些
+        assertEquals(d.top.value, rel.top.value, 0.5f)
+        assertEquals(d.top.value, org.top.value, 0.5f)
+        assertEquals(d.right.value, rel.left.value - 8f, 0.5f)
+        assertEquals(rel.right.value, org.left.value - 8f, 0.5f)
+        assertEquals(d.right.value - d.left.value, org.right.value - org.left.value, 0.5f)
+        assertTrue("找相关记录比另外两个宽", rel.right.value - rel.left.value > org.right.value - org.left.value + 20f)
+        // “讨论”是浅绿底
+        assertColour(LightAppColors.tint, compose.px(discuss, dx = -36.dp, dy = -8.dp), "讨论的底")
+    }
+
+    @Test fun `without ai find related and configure are shown`() {
+        val r = Recorder()
+        show(loaded(), r)
+        val related = compose.onNodeWithTag("detail-related").assertIsDisplayed().assertTextEquals("找相关记录")
+        val configure = compose.onNodeWithTag("detail-configure-ai").assertIsDisplayed().assertTextEquals("配置 AI")
+        compose.onNodeWithTag("detail-discuss").assertDoesNotExist()
+        compose.onNodeWithTag("detail-organize").assertDoesNotExist()
+        related.performClick()
+        configure.performClick()
+        assertEquals(1, r.findRelated)
+        assertEquals(1, r.configureAi)
+        val rel = related.getBoundsInRoot()
+        val cfg = configure.getBoundsInRoot()
+        assertEquals(rel.top.value, cfg.top.value, 0.5f)
+        assertEquals(rel.right.value, cfg.left.value - 8f, 0.5f)
+        assertEquals(rel.right.value - rel.left.value, cfg.right.value - cfg.left.value, 0.5f)
+        // 两个都是白底描边
+        assertColour(LightAppColors.card, compose.px(configure, dx = -40.dp, dy = -8.dp), "配置 AI 的底")
+    }
+
+    @Test fun `the organize sheet picks a type and optional related entries`() {
+        val r = Recorder()
+        val other = entry(8, "free 和 malloc", "正文", category = "技术", tags = listOf("C语言"))
+        val related = listOf(RelatedEntry(other, 7, EntryHits(tags = listOf("C语言"))))
+        show(loaded(aiConfigured = true, related = related, organize = OrganizeState(related = related)), r)
+        compose.onNodeWithText("整理成").assertIsDisplayed()
+        // 六种类型一排小标签：一开始是技术笔记；复盘那两种不在这里选
+        compose.onNodeWithTag("organize-type-TECH_NOTE").assertIsSelected()
+        assertEquals(6, ArtifactType.organizeTypes.size)
+        ArtifactType.organizeTypes.forEach { compose.onNodeWithTag("organize-type-${it.name}").assertIsDisplayed() }
+        compose.onNodeWithTag("organize-type-DAILY_REVIEW").assertDoesNotExist()
+        compose.onNodeWithTag("organize-type-WEEKLY_REVIEW").assertDoesNotExist()
+        compose.onNodeWithTag("organize-type-LEARNING_SUMMARY").assertIsNotSelected().performClick()
+        compose.runOnIdle { assertEquals(listOf(ArtifactType.LEARNING_SUMMARY), r.pickedTypes) }
+        // 可能相关：一行一条，带勾选框；点行就是勾
+        compose.onNodeWithTag("organize-pick-8").assertIsDisplayed().assertTextEquals("free 和 malloc").performClick()
+        compose.runOnIdle { assertEquals(listOf(8L), r.toggledPicks) }
+        compose.onNodeWithTag("organize-start").assertIsDisplayed().assertTextEquals("开始整理").performClick()
+        compose.runOnIdle { assertEquals(1, r.startOrganize) }
+        compose.onNodeWithContentDescription("Close sheet").performTouchInput { click(Offset(4f, 4f)) }
+        compose.runOnIdle { assertEquals(1, r.closeOrganize) }
     }
 
     @Test fun `delete asks first and confirming calls back once`() {
@@ -247,8 +326,8 @@ class EntryDetailScreenTest {
     @Test
     @Config(qualifiers = "w360dp-h891dp-xxhdpi")
     fun `with large text the three actions stay whole`() {
-        show(loaded(), fontScale = 1.3f)
-        for (label in listOf("编辑", "导出", "删除")) {
+        show(loaded(aiConfigured = true), fontScale = 1.3f)
+        for (label in listOf("讨论", "找相关记录", "整理", "编辑", "导出", "删除")) {
             assertTrue(label, fitsOnOneLine(ut(label)))
         }
     }

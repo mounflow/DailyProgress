@@ -51,7 +51,10 @@ import com.dailyprogress.app.domain.workspace.RelatedEntry
 import com.dailyprogress.app.ui.components.AppCard
 import com.dailyprogress.app.ui.components.AppTopBar
 import com.dailyprogress.app.ui.components.Chevron
+import com.dailyprogress.app.ui.components.ConfirmDialog
 import com.dailyprogress.app.ui.components.MiniTag
+import com.dailyprogress.app.ui.components.PillButton
+import com.dailyprogress.app.ui.components.PillKind
 import com.dailyprogress.app.ui.theme.Dimens
 import com.dailyprogress.app.ui.theme.appColors
 
@@ -59,18 +62,41 @@ data class RelatedActions(
     val onBack: () -> Unit = {},
     val onToggle: (Long) -> Unit = {},
     val onOpenEntry: (Long) -> Unit = {},
+    val onDiscussTogether: (List<Long>) -> Unit = {},   // 勾上的记录，按候选里的顺序
+    val onConfigureAi: () -> Unit = {},
+    val onConsent: () -> Unit = {},
+    val onDeclineConsent: () -> Unit = {},
 )
 
 @Composable
-fun RelatedScreen(viewModel: RelatedViewModel, onBack: () -> Unit, onOpenEntry: (Long) -> Unit) {
+fun RelatedScreen(
+    viewModel: RelatedViewModel,
+    onBack: () -> Unit,
+    onOpenEntry: (Long) -> Unit,
+    onDiscussTogether: (List<Long>) -> Unit,
+    onConfigureAi: () -> Unit,
+) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    RelatedContent(state, RelatedActions(onBack = onBack, onToggle = viewModel::toggle, onOpenEntry = onOpenEntry))
+    RelatedContent(
+        state,
+        RelatedActions(
+            onBack = onBack,
+            onToggle = viewModel::toggle,
+            onOpenEntry = onOpenEntry,
+            onDiscussTogether = onDiscussTogether,
+            onConfigureAi = onConfigureAi,
+            onConsent = viewModel::onConsent,
+            onDeclineConsent = viewModel::onDeclineConsent,
+        ),
+    )
 }
 
 /**
- * 找相关记录（设计文档 4.5）：顶栏“找相关记录”，下面一行小字说找到几条、最多一起讨论几条；
+ * 找相关记录（设计文档 4.5）：顶栏“找相关记录”，下面一行小字说找到几条（用了 AI 关键词的再说一句）、最多一起讨论几条；
+ * 正在用 AI 提取关键词、或者没提取出来，再下面一行说明；
  * 候选在一张卡片里一行一条——左边勾选框，中间标题和命中的地方，右边箭头；点行进那条记录，点勾选框是勾。
- * 没有候选：中间一句“没有找到相关的记录”。
+ * 没有候选：中间一句“没有找到相关的记录”。最下面一个胶囊：配置了 AI 是“一起讨论”（至少勾一条才能点），没配置是“配置 AI”。
+ * 第一次用 AI 提取关键词前先问一句。
  */
 @Composable
 fun RelatedContent(state: RelatedUiState, actions: RelatedActions) {
@@ -86,30 +112,61 @@ fun RelatedContent(state: RelatedUiState, actions: RelatedActions) {
                 .padding(start = Dimens.pagePadding, end = Dimens.pagePadding, bottom = Dimens.pagePadding),
         ) {
             Text(
-                if (candidates.isEmpty()) "没有在本机找到相关的记录" else "找到 ${candidates.size} 条相关记录 · 最多一起讨论 $RELATED_MAX_CHECKED 条",
+                if (candidates.isEmpty()) "没有在本机找到相关的记录"
+                else "找到 ${candidates.size} 条相关记录" +
+                    (if (state.aiKeywords.isNotEmpty()) " · 用了 AI 提取的关键词" else "") +
+                    " · 最多一起讨论 $RELATED_MAX_CHECKED 条",
                 style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 4.dp, bottom = 12.dp).testTag("related-header"),
             )
+            val note = when {
+                state.aiLoading -> "正在用 AI 提取关键词…"
+                state.aiFailed -> "AI 关键词没有提取出来"
+                else -> null
+            }
+            if (note != null) {
+                Text(
+                    note, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(bottom = 12.dp).testTag("related-ai-note"),
+                )
+            }
             if (candidates.isEmpty()) {
                 Text(
                     "没有找到相关的记录", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 120.dp),
                 )
-                return@Column
-            }
-            AppCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(0.dp)) {
-                candidates.forEachIndexed { index, candidate ->
-                    if (index > 0) HorizontalDivider(Modifier.fillMaxWidth(), 1.dp, MaterialTheme.appColors.hairline)
-                    CandidateRow(
-                        candidate,
-                        checked = candidate.entry.id in state.checked,
-                        checkable = candidate.entry.id in state.checked || !state.full,
-                        onToggle = actions.onToggle,
-                        onOpen = actions.onOpenEntry,
-                    )
+            } else {
+                AppCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(0.dp)) {
+                    candidates.forEachIndexed { index, candidate ->
+                        if (index > 0) HorizontalDivider(Modifier.fillMaxWidth(), 1.dp, MaterialTheme.appColors.hairline)
+                        CandidateRow(
+                            candidate,
+                            checked = candidate.entry.id in state.checked,
+                            checkable = candidate.entry.id in state.checked || !state.full,
+                            onToggle = actions.onToggle,
+                            onOpen = actions.onOpenEntry,
+                        )
+                    }
                 }
             }
+            Spacer(Modifier.height(16.dp))
+            if (state.aiConfigured) {
+                val checked = candidates.map { it.entry.id }.filter { it in state.checked }
+                PillButton(
+                    "一起讨论", { actions.onDiscussTogether(checked) }, Modifier.fillMaxWidth().testTag("related-discuss"),
+                    PillKind.SOLID, enabled = checked.isNotEmpty(),
+                )
+            } else {
+                PillButton("配置 AI", actions.onConfigureAi, Modifier.fillMaxWidth().testTag("related-configure-ai"), PillKind.SOLID)
+            }
         }
+    }
+    if (state.askConsent) {
+        ConfirmDialog(
+            title = "会把这条记录的前 2000 字发给 AI 提取关键词，不会发送其他记录。", text = "", confirmLabel = "继续",
+            onConfirm = actions.onConsent, onDismiss = actions.onDeclineConsent,
+            tag = "related-consent", confirmTag = "related-consent-continue", dismissTag = "related-consent-cancel",
+        )
     }
 }
 
@@ -168,6 +225,6 @@ internal fun HitTags(hits: EntryHits, modifier: Modifier = Modifier) {
         hits.tags.forEach { MiniTag("标签 · $it") }
         hits.category?.let { MiniTag("分类 · $it") }
         hits.terms.forEach { MiniTag("词 · $it") }
-        hits.keywords.forEach { MiniTag("关键词 · $it") }
+        hits.keywords.forEach { MiniTag("AI · $it") }
     }
 }

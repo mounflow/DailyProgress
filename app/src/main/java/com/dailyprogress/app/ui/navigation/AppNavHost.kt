@@ -195,6 +195,9 @@ fun AppNavHost(navController: NavHostController, container: AppContainer, modifi
                 onOpenArtifact = { navController.navigate(Routes.artifactDetail(it)) { launchSingleTop = true } },
                 onOpenConversation = { navController.navigate(Routes.conversation(it)) { launchSingleTop = true } },
                 onFindRelated = { navController.navigate(Routes.entryRelated(entryId)) { launchSingleTop = true } },
+                onDiscuss = { navController.navigate(Routes.aiDiscuss(entryId)) { launchSingleTop = true } },
+                onOrganize = { type, ids -> navController.navigate(Routes.aiOrganize(entryId, type, ids)) { launchSingleTop = true } },
+                onConfigureAi = { navController.navigate(Routes.SETTINGS_AI) { launchSingleTop = true } },
             )
         }
         composable(
@@ -207,6 +210,8 @@ fun AppNavHost(navController: NavHostController, container: AppContainer, modifi
                 viewModel = vm,
                 onBack = { navController.popBackStack() },
                 onOpenEntry = { navController.navigate(Routes.entryDetail(it)) { launchSingleTop = true } },
+                onDiscussTogether = { ids -> navController.navigate(Routes.aiDiscussTogether(entryId, ids)) { launchSingleTop = true } },
+                onConfigureAi = { navController.navigate(Routes.SETTINGS_AI) { launchSingleTop = true } },
             )
         }
         composable(
