@@ -49,6 +49,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import java.time.Instant
+import java.time.LocalDate
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -475,9 +476,13 @@ class ChatViewModelTest {
         assertTrue("什么也没写", first.messages.isEmpty())
         vm.openMenu()
         vm.onInputChange("还没发的草稿")
+        vm.openAttach()
+        vm.toggleStats(vm.uiState.value.attach!!.options[0].item)
+        vm.doneAttach()
         vm.newConversation()
         val fresh = until(vm.uiState) { !it.loading && it.conversation?.id != first.conversation?.id }
         assertEquals("还没发的草稿", fresh.input)
+        assertEquals("待发的附带也跟着", 1, fresh.pending.size)
         assertFalse(fresh.aiConfigured)
         assertTrue(fresh.messages.isEmpty())
         assertEquals(2, container.conversationRepository.observeAll().first().size)
@@ -579,5 +584,232 @@ class ChatViewModelTest {
         container.workspaceRepository.moveToTrash(gone)
         assertTrue(until(vm(start = ConversationStart.Discuss(gone)).uiState) { it.done }.done)
         assertTrue(ai.calls.isEmpty())
+    }
+
+    // ---------- 附带（任务 12） ----------
+
+    private val today: LocalDate get() = LocalDate.now(clock)
+
+    private fun ContextItem.key() = ChatUseCases.itemKey(this)
+
+    private suspend fun TestScope.openSheet(vm: ChatViewModel, query: String? = null): AttachState {
+        until(vm.uiState) { !it.loading }
+        vm.openAttach()
+        if (query == null) return until(vm.uiState) { it.attach != null }.attach!!
+        vm.onSearch(query)
+        return until(vm.uiState) { state ->
+            val sheet = state.attach
+            sheet != null && sheet.query == query && (sheet.results.isNotEmpty() || query.isBlank())
+        }.attach!!
+    }
+
+    @Test fun `today, this week and this month can be attached`() = runTest(main.dispatcher) {
+        ready()
+        val (id, _) = conversation()
+        val vm = vm(conversationId = id)
+        until(vm.uiState) { !it.loading }
+        vm.openAttach()
+        val sheet = until(vm.uiState) { it.attach != null }.attach!!
+        assertEquals(listOf("今天的执行统计", "本周的执行统计", "本月的执行统计"), sheet.options.map { it.label })
+        assertTrue("一样都没勾，一样都没附带过", sheet.options.none { it.picked || it.attached })
+        assertFalse(sheet.full)
+        val (day, week, month) = sheet.options
+        // 今天就是 clock 的今天；本周从周一算起；本月从 1 日算起
+        assertEquals(today, (day.item as ContextItem.DayStats).date)
+        assertEquals(LocalDate.of(2026, 12, 21) to today, (week.item as ContextItem.PeriodStats).let { it.from to it.to })
+        assertEquals(LocalDate.of(2026, 12, 1) to today, (month.item as ContextItem.PeriodStats).let { it.from to it.to })
+        // 不是这三样的点了没反应
+        vm.toggleStats(ContextItem.DayStats(today.minusDays(1), emptyList()))
+        assertTrue(vm.uiState.value.pending.isEmpty())
+        vm.toggleStats(day.item)
+        // 再点一次是取消（待发的没了、弹层里的勾也没了），再点又勾上
+        vm.toggleStats(day.item)
+        assertTrue(vm.uiState.value.pending.isEmpty())
+        assertEquals(listOf(false, false, false), vm.uiState.value.attach!!.options.map { it.picked })
+        vm.toggleStats(day.item)
+        vm.toggleStats(month.item)
+        val picked = vm.uiState.value.attach!!
+        assertEquals(listOf(true, false, true), picked.options.map { it.picked })
+        assertEquals(listOf(day.item, month.item), picked.pending)
+        vm.doneAttach()
+        assertNull(vm.uiState.value.attach)
+        // 发出去以后：请求的资料里有这两样，消息的清单里有，待发的没了
+        vm.onInputChange("看看这些")
+        vm.send()
+        val state = until(vm.uiState) { it.messages.size == 2 && !it.generating }
+        assertTrue(state.pending.isEmpty())
+        val (request, _) = ai.calls.single()
+        val sent = request.context
+        assertEquals((day.item as ContextItem.DayStats).date, sent.filterIsInstance<ContextItem.DayStats>().single().date)
+        assertEquals((month.item as ContextItem.PeriodStats).from, sent.filterIsInstance<ContextItem.PeriodStats>().single().from)
+        assertTrue("统计的文字是发的时候现算的", sent.filterIsInstance<ContextItem.DayStats>().single().lines.isNotEmpty())
+        assertEquals(listOf(day.item, month.item).map { it.key() }, state.messages[0].attachments.map(ChatUseCases::attachmentKey))
+        // 这次对话已经附带过今天和这个月：弹层里标成已附带，点了没反应
+        vm.openAttach()
+        val again = until(vm.uiState) { it.attach != null }.attach!!
+        assertEquals(listOf(true, false, true), again.options.map { it.attached })
+        vm.toggleStats(day.item)
+        assertTrue(vm.uiState.value.pending.isEmpty())
+    }
+
+    @Test fun `pending attachments ride along with the next message and then leave`() = runTest(main.dispatcher) {
+        ready()
+        val id = entry("C语言笔记", "malloc 的用法")
+        val (conversationId, _) = conversation()
+        val vm = vm(conversationId = conversationId)
+        until(vm.uiState) { !it.loading }
+        vm.openAttach()
+        vm.onSearch("malloc")
+        val sheet = until(vm.uiState) { it.attach?.results?.size == 1 }.attach!!
+        vm.toggleEntry(id)
+        vm.doneAttach()
+        assertEquals(listOf(ContextItem.Entry(id, "C语言笔记", today, "malloc 的用法")), vm.uiState.value.pending)
+        vm.onInputChange("讲讲")
+        vm.send()
+        val state = until(vm.uiState) { it.messages.size == 2 && !it.generating }
+        assertTrue(state.pending.isEmpty())
+        val (request, _) = ai.calls.single()
+        assertEquals(listOf(ContextItem.Entry(id, "C语言笔记", today, "malloc 的用法")), request.context)
+        assertEquals(setOf(id), state.messages[0].attachments.map { it.id }.toSet())
+        assertEquals(listOf(id), state.added[state.messages[0].id]!!.map { it.id })
+    }
+
+    @Test fun `an entry found by search can be attached once`() = runTest(main.dispatcher) {
+        ready()
+        entry("C语言笔记", "malloc 的用法")
+        val second = entry("指针", "二级指针")
+        val (conversationId, _) = conversation()
+        val vm = vm(conversationId = conversationId)
+        val sheet = openSheet(vm, "指针")
+        assertEquals(listOf(second), sheet.results.map { it.id })
+        vm.toggleEntry(second)
+        assertEquals(listOf(second), vm.uiState.value.pending.filterIsInstance<ContextItem.Entry>().map { it.id })
+        // 再点一次是取消；不在搜索结果里的 id 不理
+        vm.toggleEntry(second)
+        assertTrue(vm.uiState.value.pending.isEmpty())
+        vm.toggleEntry(second + 100)
+        assertTrue(vm.uiState.value.pending.isEmpty())
+        vm.toggleEntry(second)
+        vm.doneAttach()
+        vm.onInputChange("讲讲")
+        vm.send()
+        val state = until(vm.uiState) { it.messages.size == 2 && !it.generating }
+        val (request, _) = ai.calls.single()
+        assertEquals(listOf(second), request.context.filterIsInstance<ContextItem.Entry>().map { it.id })
+        // 对话里已经附带过这条记录：再打开弹层，它写着已附带，点了没反应
+        val again = openSheet(vm, "指针")
+        assertEquals(setOf(second), again.attachedEntries)
+        assertEquals(listOf(second), again.results.map { it.id })
+        vm.toggleEntry(second)
+        assertTrue(vm.uiState.value.pending.isEmpty())
+    }
+
+    @Test fun `at most five entries can be attached`() = runTest(main.dispatcher) {
+        ready()
+        val ids = (1..6).map { entry("记录 $it") }
+        val (conversationId, _) = conversation(said("问一句", record(ids[0]), record(ids[1]), record(ids[2])), replied("答一句"))
+        val vm = vm(conversationId = conversationId)
+        val sheet = openSheet(vm, "记录")
+        assertEquals(ids.toSet(), sheet.results.map { it.id }.toSet())
+        assertFalse(sheet.full)
+        vm.toggleEntry(ids[3])
+        vm.toggleEntry(ids[4])
+        val full = vm.uiState.value.attach!!
+        assertEquals(setOf(ids[0], ids[1], ids[2]), full.attachedEntries)
+        assertTrue(full.full)
+        vm.toggleEntry(ids[5])
+        assertEquals(listOf(ids[3], ids[4]), vm.uiState.value.pending.filterIsInstance<ContextItem.Entry>().map { it.id })
+        // 记录满了，执行统计还能附带
+        vm.toggleStats(vm.uiState.value.attach!!.options[1].item)
+        assertEquals(3, vm.uiState.value.pending.size)
+        // 去掉一个待发的记录，又能勾了
+        vm.removePending(0)
+        assertFalse(vm.uiState.value.attach!!.full)
+        vm.removePending(9)
+        assertEquals(2, vm.uiState.value.pending.size)
+        vm.toggleEntry(ids[5])
+        assertEquals(listOf(ids[4], ids[5]), vm.uiState.value.pending.filterIsInstance<ContextItem.Entry>().map { it.id })
+    }
+
+    @Test fun `the manifest lists everything ever attached with its size and notes`() = runTest(main.dispatcher) {
+        ready()
+        val a = Attachment("entry", id = 1, title = "C语言笔记", chars = 3000, truncated = true, note = "已截断，共 4200 字")
+        val b = Attachment("dayStats", date = "2026-12-21")
+        val c = Attachment("entry", id = 2, title = "指针", chars = 800)
+        val (conversationId, _) = conversation(said("问一句", a), replied("答", a, b), said("再问", c, a), replied("答二", a, c))
+        val vm = vm(conversationId = conversationId)
+        until(vm.uiState) { !it.loading }
+        assertFalse(vm.uiState.value.manifestOpen)
+        vm.openManifest()
+        val state = vm.uiState.value
+        assertTrue(state.manifestOpen)
+        assertEquals("按第一次出现的先后，重复的只留一份", listOf(a, b, c), state.manifest)
+        vm.closeManifest()
+        assertFalse(vm.uiState.value.manifestOpen)
+        // 什么都没附带过的对话：清单是空的
+        val (empty, _) = conversation()
+        val other = vm(conversationId = empty)
+        until(other.uiState) { !it.loading }
+        other.openManifest()
+        assertTrue(other.uiState.value.manifest.isEmpty())
+    }
+
+    @Test fun `search waits 200 milliseconds`() = runTest(main.dispatcher) {
+        ready()
+        entry("C语言笔记", "malloc 的用法")
+        val (conversationId, _) = conversation()
+        val vm = vm(conversationId = conversationId)
+        // 没输入时立刻列出全部
+        val opened = openSheet(vm)
+        assertEquals("", opened.query)
+        val all = until(vm.uiState) { it.attach?.results?.size == 1 }.attach!!
+        assertEquals(listOf("C语言笔记"), all.results.map { it.title })
+        vm.onSearch("zzz")
+        assertEquals("zzz", vm.uiState.value.attach!!.query)
+        advanceTimeBy(199)
+        runCurrent()
+        // 让真实线程上可能已经开始搜的那边把结果送上来（Thread.sleep 不让虚拟时钟往前走；挂起等待会让 runTest 把时钟推到下一个定时任务）
+        Thread.sleep(300)
+        runCurrent()
+        assertEquals("还没到 200 毫秒，没有搜", 1, vm.uiState.value.attach!!.results.size)
+        advanceTimeBy(1)
+        runCurrent()
+        // 正好到 200 毫秒就搜（不是 300 毫秒、也不更晚）：虚拟时钟停在 200 毫秒，只给它真实的时间
+        repeat(3) {
+            Thread.sleep(150)
+            runCurrent()
+        }
+        val searched = vm.uiState.value
+        assertEquals("zzz", searched.attach!!.query)
+        assertEquals("正好到 200 毫秒就搜了", 0, searched.attach!!.results.size)
+        // 改回空的也是立刻搜：等结果的时候虚拟时钟没往前走
+        val before = main.dispatcher.scheduler.currentTime
+        vm.onSearch("")
+        val back = untilNow(vm.uiState) { it.attach?.query == "" && it.attach.results.isNotEmpty() }
+        assertEquals(listOf("C语言笔记"), back.attach!!.results.map { it.title })
+        assertEquals("一秒都没等", before, main.dispatcher.scheduler.currentTime)
+    }
+
+    @Test fun `closing the sheet keeps what was picked and stops the search`() = runTest(main.dispatcher) {
+        ready()
+        val id = entry("C语言笔记", "malloc 的用法")
+        val (conversationId, _) = conversation()
+        val vm = vm(conversationId = conversationId)
+        openSheet(vm, "malloc")
+        vm.toggleEntry(id)
+        vm.closeAttach()
+        val closed = vm.uiState.value
+        assertNull(closed.attach)
+        assertEquals(listOf(id), closed.pending.filterIsInstance<ContextItem.Entry>().map { it.id })
+        vm.onSearch("别的")
+        assertNull("弹层关了，搜索词不进任何地方", vm.uiState.value.attach)
+        // 再打开：搜索词从头来，勾过的还在
+        vm.openAttach()
+        val again = until(vm.uiState) { it.attach?.results?.size == 1 }.attach!!
+        assertEquals("", again.query)
+        assertEquals(listOf(id), again.pending.filterIsInstance<ContextItem.Entry>().map { it.id })
+        assertEquals(listOf(id), again.results.map { it.id })
+        vm.doneAttach()
+        assertNull(vm.uiState.value.attach)
     }
 }

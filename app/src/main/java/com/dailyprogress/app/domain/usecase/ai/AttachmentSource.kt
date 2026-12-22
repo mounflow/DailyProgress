@@ -37,7 +37,7 @@ class AttachmentSource(
 
     /** 记录没了是 null；在回收站里的也还给，去不去掉由调用的一方决定 */
     suspend fun entry(entryId: Long): ContextItem.Entry? = withContext(computeDispatcher) {
-        workspace.get(entryId)?.let { ContextItem.Entry(it.id, it.title, it.createdAt.atZone(clock.zone).toLocalDate(), it.content) }
+        workspace.get(entryId)?.let { itemOf(it) }
     }
 
     suspend fun dayStats(date: LocalDate): ContextItem.DayStats = withContext(computeDispatcher) {
@@ -57,13 +57,14 @@ class AttachmentSource(
     /** 按现在的内容重新取一遍：记录读最新的正文，统计重新算。记录没了、进了回收站的，不再给 */
     suspend fun reload(items: List<ContextItem>): List<ContextItem> = items.mapNotNull {
         when (it) {
-            is ContextItem.Entry -> workspace.get(it.id)?.takeIf { entry -> entry.deletedAt == null }?.let { entry -> entry.toItem() }
+            is ContextItem.Entry -> workspace.get(it.id)?.takeIf { entry -> entry.deletedAt == null }?.let { itemOf(it) }
             is ContextItem.DayStats -> dayStats(it.date)
             is ContextItem.PeriodStats -> periodStats(it.from, it.to)
         }
     }
 
-    private fun WorkspaceEntry.toItem() = ContextItem.Entry(id, title, createdAt.atZone(clock.zone).toLocalDate(), content)
+    /** 一条记录变成可以附带的资料（和 [entry] 取的是同一个样子） */
+    fun itemOf(entry: WorkspaceEntry): ContextItem.Entry = ContextItem.Entry(entry.id, entry.title, entry.createdAt.atZone(clock.zone).toLocalDate(), entry.content)
 
     private fun today() = LocalDate.now(clock)
 }

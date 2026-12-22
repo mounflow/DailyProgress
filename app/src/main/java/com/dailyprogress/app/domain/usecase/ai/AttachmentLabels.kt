@@ -19,9 +19,14 @@ object AttachmentLabels {
     }
 
     /** 消息清单里记着的一项。认不出来的类型、读不出的日期也不出错：说得出多少说多少 */
-    fun tag(attachment: Attachment, today: LocalDate): String = when (attachment.type) {
+    fun tag(attachment: Attachment, today: LocalDate): String = label(attachment, today)
+
+    /** 附带清单里的一项：一天、一段时间都带上日期，不写“今天” */
+    fun manifestTag(attachment: Attachment): String = label(attachment, null)
+
+    private fun label(attachment: Attachment, today: LocalDate?): String = when (attachment.type) {
         "entry" -> entry(attachment.title)
-        "dayStats" -> attachment.date?.let { date(it) }?.let { day(it, today) } ?: STATS
+        "dayStats" -> attachment.date?.let { date(it) }?.let { if (today != null && it == today) "今天的执行统计" else "$STATS · ${Formatting.dateLabel(it)}" } ?: STATS
         "periodStats" -> dates(attachment)?.let { (from, to) -> period(from, to) } ?: STATS
         else -> attachment.title ?: STATS
     }

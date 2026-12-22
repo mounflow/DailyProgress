@@ -51,6 +51,8 @@ import com.dailyprogress.app.domain.model.MessageRole
 import com.dailyprogress.app.domain.model.MessageStatus
 import com.dailyprogress.app.domain.stats.Formatting
 import com.dailyprogress.app.domain.usecase.ai.AttachmentLabels
+import com.dailyprogress.app.domain.usecase.ai.ChatUseCases
+import com.dailyprogress.app.domain.model.WorkspaceEntry
 import com.dailyprogress.app.model.Attachment
 import com.dailyprogress.app.ui.Px
 import com.dailyprogress.app.ui.assertColour
@@ -123,6 +125,12 @@ class ChatScreenTest {
                         onRegenerate = { got += "regenerate" }, onRetry = { got += "retry" },
                         onInputChange = { text -> got += "input $text"; set { it.copy(input = text) } },
                         onSend = { got += "send" }, onAttach = { got += "attach" }, onRemovePending = { got += "remove $it" },
+                        onCloseAttach = { got += "closeAttach"; set { it.copy(attach = null) } },
+                        onToggleStats = { got += "stats ${ChatUseCases.itemKey(it)}" },
+                        onSearch = { text -> got += "search $text"; set { it.copy(attach = it.attach?.copy(query = text)) } },
+                        onToggleEntry = { id -> got += "entry $id" },
+                        onDoneAttach = { got += "doneAttach"; set { it.copy(attach = null) } },
+                        onCloseManifest = { got += "closeManifest"; set { it.copy(manifestOpen = false) } },
                         onCancelDelete = { got += "cancelDelete"; set { it.copy(confirmDelete = false) } },
                         onDelete = { got += "delete"; set { it.copy(confirmDelete = false) } },
                         onSaveTitleChange = { text -> got += "title $text"; set { it.copy(save = it.save?.copy(title = text)) } },
@@ -134,6 +142,8 @@ class ChatScreenTest {
             }
         }
     }
+
+    private fun entry(id: Long, title: String) = WorkspaceEntry(id = id, title = title, content = "正文", createdAt = now, updatedAt = now)
 
     private fun tagStartingWith(prefix: String) = SemanticsMatcher("testTag 以 $prefix 开头") {
         it.config.contains(SemanticsProperties.TestTag) && it.config[SemanticsProperties.TestTag].startsWith(prefix)
@@ -542,5 +552,36 @@ class ChatScreenTest {
         page.set { it.copy(messages = it.messages + said(102, "再来一句")) }
         compose.waitForIdle()
         compose.onNodeWithText("再来一句").assertIsDisplayed()
+    }
+
+    @Test fun `the attach sheet and the manifest are wired to the page`() {
+        val day = ContextItem.DayStats(today, emptyList())
+        val page = Page(ChatUiState(title = "教练", loading = false, messages = listOf(said(1, "问一句"), replied(2, "答一句")), added = mapOf(1L to listOf(Attachment("dayStats", date = today.toString()))), attachedCount = 1))
+        page.show()
+        // 顶栏第二行写着附带了几条；点了是附带清单
+        compose.onNodeWithTag(TOP_BAR_SUBTITLE).performClick()
+        compose.runOnIdle { assertEquals(listOf("subtitle"), page.got) }
+        page.set { it.copy(manifestOpen = true, manifest = listOf(Attachment("entry", id = 1, title = "C语言笔记", chars = 3000))) }
+        compose.onNodeWithTag("sheet-manifest").assertTextEquals("附带清单")
+        compose.onNodeWithText("记录 · C语言笔记").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Close sheet").performTouchInput { click(Offset(4f, 4f)) }
+        compose.runOnIdle { assertEquals(listOf("subtitle", "closeManifest"), page.got) }
+        // “附带”：弹层里三样统计、搜记录、勾一条，完成以后收起来
+        compose.onNodeWithTag("chat-attach").performClick()
+        compose.runOnIdle { assertEquals(listOf("subtitle", "closeManifest", "attach"), page.got) }
+        page.set { it.copy(attach = AttachState(options = listOf(StatsOption(day, "今天的执行统计", picked = false, attached = false)), results = listOf(entry(3, "指针")))) }
+        compose.onNodeWithTag("attach-stats-day").performClick()
+        compose.onNodeWithTag("attach-search").performTextInput("指")
+        compose.onNodeWithTag("attach-entry-3").performClick()
+        compose.onNodeWithTag("attach-done").performClick()
+        compose.runOnIdle {
+            assertEquals(listOf("subtitle", "closeManifest", "attach", "stats 一天$today", "search 指", "entry 3", "doneAttach"), page.got)
+        }
+        compose.onNodeWithTag("attach-done").assertDoesNotExist()
+        // 弹层里点外面（遮罩）也是关掉
+        compose.onNodeWithTag("chat-attach").performClick()
+        page.set { it.copy(attach = AttachState()) }
+        compose.onNodeWithContentDescription("Close sheet").performTouchInput { click(Offset(4f, 4f)) }
+        compose.runOnIdle { assertEquals("closeAttach", page.got.last()) }
     }
 }

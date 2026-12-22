@@ -8,6 +8,7 @@ import com.dailyprogress.app.ai.model.AiException
 import com.dailyprogress.app.ai.model.AiMode
 import com.dailyprogress.app.ai.model.ContextItem
 import com.dailyprogress.app.domain.model.ArtifactType
+import com.dailyprogress.app.domain.model.WorkspaceEntry
 import com.dailyprogress.app.domain.model.ChatMessage
 import com.dailyprogress.app.domain.model.Conversation
 import com.dailyprogress.app.domain.model.ConversationDetail
@@ -24,17 +25,23 @@ import com.dailyprogress.app.domain.usecase.ai.AttachmentSource
 import com.dailyprogress.app.domain.usecase.ai.StartConversation
 import com.dailyprogress.app.model.Attachment
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.Clock
+import java.time.DayOfWeek
+import java.time.LocalDate
 
 /** “保存为成果”的问话：哪一条回复、标题、类型 */
 data class ChatSave(val message: ChatMessage, val title: String, val type: ArtifactType)
@@ -58,7 +65,10 @@ data class ChatUiState(
     val canSave: Boolean = false,
     val organizeType: ArtifactType? = null,
     val input: String = "",
-    val pending: List<ContextItem> = emptyList(),
+    val pending: List<ContextItem> = emptyList(),            // 待发的附带，随下一条消息发出
+    val attach: AttachState? = null,                         // “附带”的弹层开着
+    val manifestOpen: Boolean = false,                       // 附带清单开着
+    val manifest: List<Attachment> = emptyList(),            // 附带清单：这次对话附带过的全部资料
     val save: ChatSave? = null,
     val menu: Boolean = false,
     val confirmDelete: Boolean = false,
@@ -91,6 +101,10 @@ class ChatViewModel(
     private var flashJob: Job? = null
     private var copiedJob: Job? = null
 
+    /** “附带”弹层里的搜索词（停笔 200 毫秒再搜） */
+    private val attachSearch = MutableStateFlow("")
+    private var searchJob: Job? = null
+
     init {
         require((conversationId == null) != (start == null)) { "打开已有的对话和从入口进来，只能有一种" }
         viewModelScope.launch {
@@ -108,7 +122,8 @@ class ChatViewModel(
         val text = _uiState.value.input
         if (text.isBlank()) return
         val id = detail?.conversation?.id ?: return
-        deliver(id, text)
+        // 待发的附带随这条消息发出
+        deliver(id, text, _uiState.value.pending)
     }
 
     /** 出错行后面的“重试”：和“重新生成”是同一件事 */
@@ -202,6 +217,109 @@ class ChatViewModel(
         }
     }
 
+    /** 打开“附带”：三样执行统计和搜记录。勾上的进待发的附带；关了弹层它们还在，就是输入框上面的小标签 */
+    @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
+    fun openAttach() {
+        if (detail == null || _uiState.value.attach != null) return
+        attachSearch.value = ""
+        _uiState.update { it.copy(attach = attachState(emptyList(), it.pending)) }
+        searchJob = viewModelScope.launch {
+            attachSearch.debounce { if (it.isEmpty()) 0L else SEARCH_DELAY_MS }
+                .flatMapLatest { sources.search(it) }
+                .collect { found -> _uiState.update { it.copy(attach = it.attach?.copy(results = found)) } }
+        }
+    }
+
+    /** 关掉“附带”：勾上的留着 */
+    fun closeAttach() {
+        searchJob?.cancel()
+        searchJob = null
+        _uiState.update { it.copy(attach = null) }
+    }
+
+    /** 弹层里的“完成”：和 [closeAttach] 一样 */
+    fun doneAttach() = closeAttach()
+
+    fun onSearch(text: String) {
+        attachSearch.value = text
+        _uiState.update { it.copy(attach = it.attach?.copy(query = text)) }
+    }
+
+    /** 勾或取消一样执行统计。不是弹层里的三样、或者这次对话已经附带过那一天、那一段的，点了没反应 */
+    fun toggleStats(item: ContextItem) {
+        val sheet = _uiState.value.attach ?: return
+        val key = ChatUseCases.itemKey(item)
+        if (sheet.options.none { ChatUseCases.itemKey(it.item) == key } || key in attachedKeys()) return
+        toggle(item, key)
+    }
+
+    /** 勾或取消一条记录。对话里已经附带过的、记录满了以后没勾上的，点了没反应 */
+    fun toggleEntry(id: Long) {
+        val sheet = _uiState.value.attach ?: return
+        if (id in sheet.attachedEntries) return
+        val pending = _uiState.value.pending
+        val at = pending.indexOfFirst { it is ContextItem.Entry && it.id == id }
+        if (at >= 0) {
+            setPending(pending.filterIndexed { index, _ -> index != at })
+            return
+        }
+        if (!sheet.full) sheet.results.firstOrNull { it.id == id }?.let { val item = sources.itemOf(it); toggle(item, ChatUseCases.itemKey(item)) }
+    }
+
+    /** 去掉一个待发的附带（输入框上面小标签的叉） */
+    fun removePending(index: Int) {
+        setPending(_uiState.value.pending.filterIndexed { i, _ -> i != index })
+    }
+
+    private fun toggle(item: ContextItem, key: String) {
+        val pending = _uiState.value.pending
+        val has = pending.any { ChatUseCases.itemKey(it) == key }
+        setPending(if (has) pending.filter { ChatUseCases.itemKey(it) != key } else pending + item)
+    }
+
+    private fun setPending(pending: List<ContextItem>) {
+        _uiState.update { it.copy(pending = pending, attach = it.attach?.let { sheet -> attachState(sheet.results, pending) }) }
+    }
+
+    /** 这次对话附带过的全部资料：按第一次出现的先后，重复的只留一份 */
+    private fun attached(): List<Attachment> {
+        val seen = HashSet<String>()
+        return detail?.messages.orEmpty().flatMap { it.attachments }.filter { seen.add(ChatUseCases.attachmentKey(it)) }
+    }
+
+    private fun attachedKeys(): Set<String> = attached().map(ChatUseCases::attachmentKey).toSet()
+
+    /** 弹层该显示的样子：三样统计勾没勾、附带过没有；记录满没满（待发的加上已经附带的） */
+    private fun attachState(results: List<WorkspaceEntry>, pending: List<ContextItem>): AttachState {
+        val attached = attached()
+        val attachedKeys = attached.map(ChatUseCases::attachmentKey).toSet()
+        val pickedKeys = pending.map(ChatUseCases::itemKey).toSet()
+        val attachedEntries = attached.filter { it.type == ENTRY }.mapNotNull { it.id }.toSet()
+        val today = LocalDate.now(clock)
+        val stats = listOf(
+            ContextItem.DayStats(today, emptyList()) to "今天的执行统计",
+            ContextItem.PeriodStats(today.with(DayOfWeek.MONDAY), today, emptyList()) to "本周的执行统计",
+            ContextItem.PeriodStats(today.withDayOfMonth(1), today, emptyList()) to "本月的执行统计",
+        )
+        val pendingEntries = pending.filterIsInstance<ContextItem.Entry>().map { it.id }
+        return AttachState(
+            options = stats.map { (item, label) ->
+                val key = ChatUseCases.itemKey(item)
+                StatsOption(item, label, picked = key in pickedKeys, attached = key in attachedKeys)
+            },
+            query = attachSearch.value,
+            results = results,
+            pending = pending,
+            attachedEntries = attachedEntries,
+            full = (attachedEntries + pendingEntries).toSet().size >= ChatUseCases.MAX_ATTACHED_ENTRIES,
+        )
+    }
+
+    /** 打开附带清单：这次对话附带过的全部资料 */
+    fun openManifest() = _uiState.update { it.copy(manifestOpen = true, manifest = attached()) }
+
+    fun closeManifest() = _uiState.update { it.copy(manifestOpen = false) }
+
     /** 从入口进来：找到或者新建对话；入口带了要自动发的第一句就替用户发出去 */
     private suspend fun enter(start: ConversationStart, fresh: Boolean) {
         val opened = openings.open(start, fresh) ?: run { close(); return }
@@ -216,10 +334,13 @@ class ChatViewModel(
     private fun watch(id: Long) {
         watching?.cancel()
         generating?.cancel()
+        searchJob?.cancel()
+        searchJob = null
         detail = null
         replacing = null
+        // 没发的草稿和待发的附带带到新的对话里去
         _uiState.update {
-            ChatUiState(input = it.input, aiConfigured = it.aiConfigured, flash = it.flash)
+            ChatUiState(input = it.input, pending = it.pending, aiConfigured = it.aiConfigured, flash = it.flash)
         }
         watching = viewModelScope.launch {
             chats.observe(id).collect { shown -> if (shown == null) close() else show(shown) }
@@ -248,6 +369,7 @@ class ChatViewModel(
                 regenerate = !generating && it.error == null && offersRegenerate(messages),
                 canSave = ChatUseCases.modeOf(shown.conversation.kind) in SAVABLE,
                 organizeType = ChatUseCases.organizeTypeOf(shown),
+                attach = it.attach?.let { sheet -> attachState(sheet.results, it.pending) },
             )
         }
     }
@@ -281,7 +403,8 @@ class ChatViewModel(
                 close()
                 return@launch
             }
-            _uiState.update { it.copy(input = "") }
+            // 用户的话写下去了，待发的附带跟着走了
+            _uiState.update { it.copy(input = "", pending = emptyList()) }
             begin(replace = null)
             reply(send, replace = null)
         }
@@ -359,6 +482,7 @@ class ChatViewModel(
 
     private companion object {
         const val ENTRY = "entry"
+        const val SEARCH_DELAY_MS = 200L
         const val SAVED = "已保存为成果"
         val FLASH_FOR = java.time.Duration.ofSeconds(2).toMillis()
         val SAVABLE = setOf(AiMode.DISCUSS, AiMode.ORGANIZE, AiMode.DAILY_REVIEW, AiMode.WEEKLY_REVIEW, AiMode.COACH)

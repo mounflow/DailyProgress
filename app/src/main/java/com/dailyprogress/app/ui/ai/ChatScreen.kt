@@ -69,6 +69,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.dailyprogress.app.ai.model.ContextItem
 import com.dailyprogress.app.domain.model.ArtifactType
 import com.dailyprogress.app.domain.model.ChatMessage
 import com.dailyprogress.app.domain.model.MessageRole
@@ -111,6 +112,12 @@ data class ChatActions(
     val onSend: () -> Unit = {},
     val onAttach: () -> Unit = {},
     val onRemovePending: (Int) -> Unit = {},
+    val onCloseAttach: () -> Unit = {},
+    val onToggleStats: (ContextItem) -> Unit = {},
+    val onSearch: (String) -> Unit = {},
+    val onToggleEntry: (Long) -> Unit = {},
+    val onDoneAttach: () -> Unit = {},
+    val onCloseManifest: () -> Unit = {},
     val onCancelDelete: () -> Unit = {},
     val onDelete: () -> Unit = {},
     val onSaveTitleChange: (String) -> Unit = {},
@@ -147,6 +154,15 @@ fun ChatScreen(viewModel: ChatViewModel, onBack: () -> Unit, onOpenHistory: () -
             onRetry = viewModel::retry,
             onInputChange = viewModel::onInputChange,
             onSend = viewModel::send,
+            onAttach = viewModel::openAttach,
+            onRemovePending = viewModel::removePending,
+            onCloseAttach = viewModel::closeAttach,
+            onToggleStats = viewModel::toggleStats,
+            onSearch = viewModel::onSearch,
+            onToggleEntry = viewModel::toggleEntry,
+            onDoneAttach = viewModel::doneAttach,
+            onSubtitle = viewModel::openManifest,
+            onCloseManifest = viewModel::closeManifest,
             onSaveTitleChange = viewModel::onSaveTitleChange,
             onSaveType = viewModel::onSaveType,
             onCancelSave = viewModel::cancelSave,
@@ -193,6 +209,17 @@ fun ChatContent(state: ChatUiState, actions: ChatActions) {
         ConfirmDialog("删除对话？", "删除后不能恢复。", "删除", onConfirm = actions.onDelete, onDismiss = actions.onCancelDelete, destructive = true)
     }
     state.save?.let { ask -> SaveSheet(ask, actions) }
+    state.attach?.let { sheet ->
+        AttachSheet(
+            sheet,
+            AttachActions(
+                onClose = actions.onCloseAttach, onToggleStats = actions.onToggleStats, onSearch = actions.onSearch,
+                onToggleEntry = actions.onToggleEntry, onDone = actions.onDoneAttach,
+            ),
+            today,
+        )
+    }
+    if (state.manifestOpen) ManifestSheet(state.manifest, actions.onCloseManifest)
 }
 
 /**

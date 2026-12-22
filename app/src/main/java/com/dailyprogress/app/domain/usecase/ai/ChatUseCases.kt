@@ -108,7 +108,7 @@ class ChatUseCases(
         val rest = ArrayList(merge(sources.reload(itemsOf(previous)), sources.reload(added)))
         val lines = ArrayList<Line>()
         for (attachment in previous) {
-            val at = rest.indexOfFirst { keyOf(it) == attachmentKey(attachment) }
+            val at = rest.indexOfFirst { itemKey(it) == attachmentKey(attachment) }
             if (at >= 0) {
                 lines += Live(rest.removeAt(at))
             } else if (attachment.type == "entry") {
@@ -154,10 +154,14 @@ class ChatUseCases(
         /** 记录按 id、一天按日期、一段时间按起止去重；先附带的在前 */
         fun merge(existing: List<ContextItem>, added: List<ContextItem>): List<ContextItem> {
             val seen = HashSet<String>()
-            return (existing + added).filter { seen.add(keyOf(it)) }
+            return (existing + added).filter { seen.add(itemKey(it)) }
         }
 
-        private fun keyOf(item: ContextItem): String = when (item) {
+        /** 一次请求最多附带几条记录（执行统计不占这 5 条） */
+        val MAX_ATTACHED_ENTRIES: Int get() = ContextBuilder.MAX_ENTRIES
+
+        /** 资料的键：记录按 id、一天按日期、一段时间按起止。和 [attachmentKey] 是同一套写法；待发的附带去重、界面勾选用它 */
+        fun itemKey(item: ContextItem): String = when (item) {
             is ContextItem.Entry -> "记录${item.id}"
             is ContextItem.DayStats -> "一天${item.date}"
             is ContextItem.PeriodStats -> "一段${item.from}/${item.to}"
