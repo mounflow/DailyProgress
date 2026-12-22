@@ -26,6 +26,7 @@ class FakeAiService : AiService {
     val calls = mutableListOf<Pair<AiRequest, ProviderConfig>>()
     private class Text(val value: String)
     private class Hang(val partial: String)
+    private class Cut(val partial: String, val error: AiException)
     private val script = ArrayDeque<Any>()
 
     /** 下一次请求分两段回这段文字 */
@@ -36,6 +37,9 @@ class FakeAiService : AiService {
 
     /** 下一次请求直接出错 */
     fun fail(error: AiException) = script.addLast(error)
+
+    /** 下一次请求回这几个字以后出错 */
+    fun cut(partial: String, error: AiException) = script.addLast(Cut(partial, error))
 
     var pingError: AiException? = null
     var pingTime: Duration = Duration.ofMillis(120)
@@ -50,6 +54,13 @@ class FakeAiService : AiService {
         calls += request to config
         when (val step = script.removeFirstOrNull()) {
             is AiException -> throw step
+            is Cut -> {
+                if (step.partial.isNotEmpty()) {
+                    emit(AiEvent.Start)
+                    emit(AiEvent.Delta(step.partial))
+                }
+                emit(AiEvent.Failed(step.error))
+            }
             is Hang -> {
                 if (step.partial.isNotEmpty()) {
                     emit(AiEvent.Start)

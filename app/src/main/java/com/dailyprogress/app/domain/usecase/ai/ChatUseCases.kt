@@ -71,6 +71,9 @@ class ChatUseCases(
 
     fun stream(send: PreparedSend): Flow<AiEvent> = ai.chat(send.request, send.config)
 
+    /** 这个对话后来的样子；删掉了是 null */
+    fun observe(conversationId: Long): Flow<ConversationDetail?> = conversations.observe(conversationId)
+
     /** [replaceMessageId] 不为空：替换那条半截的回复（决定 21）；否则新加一条，清单就是这次发的清单 */
     suspend fun finishReply(send: PreparedSend, content: String, status: MessageStatus, replaceMessageId: Long? = null): Long {
         if (replaceMessageId != null) {
@@ -105,7 +108,7 @@ class ChatUseCases(
         val rest = ArrayList(merge(sources.reload(itemsOf(previous)), sources.reload(added)))
         val lines = ArrayList<Line>()
         for (attachment in previous) {
-            val at = rest.indexOfFirst { keyOf(it) == keyOf(attachment) }
+            val at = rest.indexOfFirst { keyOf(it) == attachmentKey(attachment) }
             if (at >= 0) {
                 lines += Live(rest.removeAt(at))
             } else if (attachment.type == "entry") {
@@ -160,8 +163,8 @@ class ChatUseCases(
             is ContextItem.PeriodStats -> "一段${item.from}/${item.to}"
         }
 
-        /** 清单项和它变回的资料是同一个键 */
-        private fun keyOf(attachment: Attachment): String = when (attachment.type) {
+        /** 清单里一样东西的键：记录按 id、一天按日期、一段时间按起止。界面算“这一轮新附带了什么”也用它 */
+        fun attachmentKey(attachment: Attachment): String = when (attachment.type) {
             "entry" -> "记录${attachment.id}"
             "dayStats" -> "一天${attachment.date}"
             "periodStats" -> "一段${attachment.from}/${attachment.to}"
