@@ -54,11 +54,11 @@ class OpenAiCompatAdapter(baseClient: OkHttpClient = OkHttpClient(), timeouts: A
                     readBody(response) { emit(it) }
                     return@flow
                 }
-                val problem = AiException(problemOf(response.code, errorText(response.body?.string().orEmpty())))
+                val problem = AiException(problemOf(response.code, errorText(response.body.string())))
                 // 认证、限流、地址不存在不是“不支持流式”造成的，重试没有意义
                 if (response.code !in 400..499 || response.code in NO_RETRY) throw problem
                 client.newCall(http(request, config, stream = false)).execute().use { plain ->
-                    if (!plain.isSuccessful) throw AiException(problemOf(plain.code, errorText(plain.body?.string().orEmpty())))
+                    if (!plain.isSuccessful) throw AiException(problemOf(plain.code, errorText(plain.body.string())))
                     readBody(plain) { emit(it) }
                 }
             }
