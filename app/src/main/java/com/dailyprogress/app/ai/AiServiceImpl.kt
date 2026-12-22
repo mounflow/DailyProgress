@@ -61,9 +61,12 @@ class AiServiceImpl(private val adapter: ProviderAdapter) : AiService {
 
     private suspend fun collectAll(request: AiRequest, config: ProviderConfig, onText: (String) -> Unit) {
         val (temperature, maxTokens) = PromptManager.generation(request.mode)
+        // 这里只有关键词、计划建议和测试连接（ping 借 COACH 的模式）。测试连接只要极短：temperature 也用 0.1，不用 0——
+        // 智谱的 temperature 区间不含 0（设计文档决定 6）
+        val ping = request.mode == AiMode.COACH
         val http = ChatRequest(
             config.model, PromptManager.systemPrompt(request.mode, 0), ContextBuilder.prepare(request).turns,
-            if (request.mode == AiMode.COACH) 0.0 else temperature, if (request.mode == AiMode.COACH) 16 else maxTokens,
+            if (ping) 0.1 else temperature, if (ping) 16 else maxTokens,
         )
         adapter.stream(http, config).collect { onText(it) }
     }

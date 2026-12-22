@@ -64,10 +64,12 @@ class PlanAssistViewModel(
         }
     }
 
-    /** “使用这个计划”：把建议放进交接的地方，回新建计划页 */
+    /** “使用这个计划”：把建议放进交接的地方，回新建计划页。交过一次就不再放（连点两下不会给下次新建计划留一份） */
     fun use() {
-        val advice = _uiState.value.advice ?: return
+        val state = _uiState.value
+        if (state.used) return
+        val advice = state.advice ?: return
         slot.put(advice.input)
-        _uiState.update { it.copy(used = true) }
+        _uiState.update { it.copy(used = true, advice = null) }
     }
 }

@@ -1,9 +1,13 @@
 package com.dailyprogress.app.ui.ai
 
+import com.dailyprogress.app.ai.AiService
 import com.dailyprogress.app.ai.model.AiErrorKind
+import com.dailyprogress.app.ai.model.AiEvent
 import com.dailyprogress.app.ai.model.AiException
 import com.dailyprogress.app.ai.model.AiMode
+import com.dailyprogress.app.ai.model.AiRequest
 import com.dailyprogress.app.ai.model.ContextItem
+import com.dailyprogress.app.ai.model.ProviderConfig
 import com.dailyprogress.app.ai.prompt.PromptManager
 import com.dailyprogress.app.di.AppContainer
 import com.dailyprogress.app.domain.model.ArtifactType
@@ -49,6 +53,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import java.time.Instant
+import java.time.Duration
 import java.time.LocalDate
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -811,5 +816,77 @@ class ChatViewModelTest {
         assertEquals(listOf(id), again.results.map { it.id })
         vm.doneAttach()
         assertNull(vm.uiState.value.attach)
+    }
+
+    @Test fun `tapping send twice quickly sends only once`() = runTest(main.dispatcher) {
+        ready()
+        val (id, _) = conversation()
+        ai.text("好的")
+        val vm = vm(conversationId = id)
+        until(vm.uiState) { !it.loading }
+        vm.onInputChange("问一句")
+        vm.send()
+        vm.send()
+        val done = until(vm.uiState) { !it.loading && !it.generating && it.messages.size >= 2 && !it.regenerate }
+        settle()
+        assertEquals(1, ai.calls.size)
+        assertEquals(listOf("问一句", "好的"), contents(done))
+        assertEquals(2, container.conversationRepository.observe(id).first()!!.messages.size)
+    }
+
+    @Test fun `tapping regenerate twice quickly regenerates only once`() = runTest(main.dispatcher) {
+        ready()
+        val (id, _) = conversation(said("问一句"))
+        ai.text("好的")
+        val vm = vm(conversationId = id)
+        until(vm.uiState) { !it.loading }
+        vm.regenerate()
+        vm.retry()
+        val done = until(vm.uiState) { !it.loading && !it.generating && it.messages.size >= 2 && !it.regenerate }
+        settle()
+        assertEquals(1, ai.calls.size)
+        assertEquals(listOf("问一句", "好的"), contents(done))
+        assertEquals(2, container.conversationRepository.observe(id).first()!!.messages.size)
+    }
+
+    @Test fun `deleting the conversation while a reply is being generated stops it`() = runTest(main.dispatcher) {
+        ready()
+        val (id, _) = conversation()
+        ai.hang("半截")
+        val vm = vm(conversationId = id)
+        until(vm.uiState) { !it.loading }
+        vm.onInputChange("问一句")
+        vm.send()
+        until(vm.uiState) { it.streaming == "半截" }
+        vm.requestDelete()
+        vm.delete()
+        assertTrue(until(vm.uiState) { it.done }.done)
+        settle()
+        assertNull(container.conversationRepository.observe(id).first())
+        assertEquals("生成已经停了", 0, ai.hanging.value)
+    }
+
+    @Test fun `a reply whose conversation disappears mid-stream does not stay generating`() = runTest(main.dispatcher) {
+        ready()
+        val (id, _) = conversation()
+        // 回完一段字对话就没了（在别处被删掉了）：写回回复的时候写不进去
+        val vanishing = object : AiService {
+            override fun chat(request: AiRequest, config: ProviderConfig): Flow<AiEvent> = flow {
+                emit(AiEvent.Start)
+                emit(AiEvent.Delta("半截"))
+                container.conversationRepository.delete(id)
+                emit(AiEvent.Complete)
+            }
+            override suspend fun completeText(request: AiRequest, config: ProviderConfig): String = error("用不到")
+            override suspend fun ping(config: ProviderConfig): Duration = error("用不到")
+        }
+        val chats = ChatUseCases(container.conversationRepository, container.aiConfigRepository, container.attachmentSource, vanishing, clock)
+        val vm = ChatViewModel(id, null, chats, container.startConversation, container.saveArtifact, container.attachmentSource, container.aiConfigRepository, clock)
+        until(vm.uiState) { !it.loading }
+        vm.onInputChange("问一句")
+        vm.send()
+        val end = until(vm.uiState) { it.done && !it.generating }
+        assertEquals("", end.streaming)
+        assertNull(container.conversationRepository.observe(id).first())
     }
 }

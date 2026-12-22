@@ -283,4 +283,19 @@ class ProviderEditorViewModelTest {
         assertTrue(state.notFound)
         assertEquals(ProviderForm(), state.form)
     }
+
+    @Test fun `tapping save twice quickly stores only one provider`() = runTest(main.dispatcher) {
+        ready(withProvider = false)
+        val vm = vm(null)
+        filled(vm)
+        vm.save()
+        vm.save()
+        await(vm.uiState) { it.done }
+        settle()
+        assertEquals(1, providers().size)
+        // 已经存好回上一页了：再点也不会再存一家
+        vm.save()
+        settle()
+        assertEquals(1, providers().size)
+    }
 }

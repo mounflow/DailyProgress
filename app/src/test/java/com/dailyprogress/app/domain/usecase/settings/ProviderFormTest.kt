@@ -96,4 +96,21 @@ class ProviderFormTest {
         assertNull(ProviderForm(baseUrl = "https://api.deepseek.com/v1").preset)
         assertNull(ProviderForm(baseUrl = "").preset)
     }
+
+    @Test fun `an address with a space, a broken host or port, or a query is not an https address`() {
+        fun baseUrl(url: String) = ProviderForm(name = "甲", baseUrl = url, apiKey = "sk-test-1", models = listOf("m1")).problems()
+        val message = ProviderField.BASE_URL to "Base URL 必须以 https:// 开头"
+        val wrong = listOf(
+            "https://a b/v1", "https://a.example/v 1", "https://a.exa\nmple/v1", "https://a.example:abc/v1",
+            "https://a.example:/v1", "https://a.example:0/v1", "https://a.example:99999/v1", "https://[::1/v1",
+            "https://[::1]x/v1", "https://-a.example/v1", "https://a..example/v1", "https://a_b.example/v1",
+            "https://a.example/v1?x=1", "https://a.example/v1#top", "https://user@a.example/v1",
+        )
+        for (url in wrong) assertEquals(url, listOf(message), baseUrl(url))
+        val right = listOf(
+            "https://a.example/v1", "https://a.example", "https://a.example:8443/v1", "https://[::1]:8443/v1",
+            "https://localhost:11434/v1", "https://api.x-y.example.com/v1", "https://例子.测试/v1",
+        )
+        for (url in right) assertEquals(url, emptyList<Pair<ProviderField, String>>(), baseUrl(url))
+    }
 }

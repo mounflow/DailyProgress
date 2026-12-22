@@ -33,13 +33,45 @@ data class ProviderForm(
 
     private companion object {
         const val HTTPS = "https://"
+        val HOST_LABEL = Regex("^[\\p{L}\\p{N}]([\\p{L}\\p{N}-]*[\\p{L}\\p{N}])?$")
+        val IPV6 = Regex("^\\[[0-9A-Fa-f:.]+]$")
 
-        /** 必须以 https:// 开头，后面还得有主机名（"https://"、"https:///v1" 都不算地址） */
+        /**
+         * 必须以 https:// 开头，后面还得是一个完整的地址：主机名（或 [IPv6]）、可选的端口、可选的路径。
+         * 空白、控制字符、问号、井号、用户名都不行：后面还要拼上 /chat/completions 交给 OkHttp，
+         * 不拦下来它会在测试连接时抛 IllegalArgumentException。错误提示和原来一样。
+         */
         fun isHttps(url: String): Boolean {
             val trimmed = url.trim()
             if (!trimmed.startsWith(HTTPS)) return false
-            val first = trimmed.getOrNull(HTTPS.length) ?: return false
-            return first != '/' && !first.isWhitespace()
+            if (trimmed.any { it <= ' ' || it == '\u007f' || it == '?' || it == '#' }) return false
+            val authority = trimmed.substring(HTTPS.length).substringBefore('/')
+            if (authority.isEmpty() || '@' in authority) return false
+            val host: String
+            val port: String?
+            if (authority.startsWith("[")) {
+                val close = authority.indexOf(']')
+                if (close < 0) return false
+                host = authority.substring(0, close + 1)
+                val after = authority.substring(close + 1)
+                port = when {
+                    after.isEmpty() -> null
+                    after.startsWith(":") -> after.substring(1)
+                    else -> return false
+                }
+            } else {
+                val colon = authority.indexOf(':')
+                host = if (colon < 0) authority else authority.substring(0, colon)
+                port = if (colon < 0) null else authority.substring(colon + 1)
+            }
+            val hostOk = if (host.startsWith("[")) IPV6.matches(host) else host.isNotEmpty() && host.split('.').all { HOST_LABEL.matches(it) }
+            if (!hostOk) return false
+            if (port != null) {
+                if (port.isEmpty() || port.length > 5 || !port.all { it in '0'..'9' }) return false
+                val number = port.toIntOrNull() ?: return false
+                if (number !in 1..65535) return false
+            }
+            return true
         }
     }
 }

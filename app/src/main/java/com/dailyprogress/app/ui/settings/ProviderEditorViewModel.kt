@@ -50,6 +50,9 @@ class ProviderEditorViewModel(
     private val _uiState = MutableStateFlow(ProviderEditorUiState())
     val uiState: StateFlow<ProviderEditorUiState> = _uiState
 
+    /** 同步的“正在存”的闸门：连点两下存会存出两家 */
+    private var saving = false
+
     init {
         if (id == null) {
             _uiState.update { it.copy(loading = false) }
@@ -116,7 +119,8 @@ class ProviderEditorViewModel(
     fun save() {
         val state = _uiState.value
         val form = state.form
-        if (state.loading || state.testing || !form.valid) return
+        if (state.loading || state.testing || state.done || saving || !form.valid) return
+        saving = true
         viewModelScope.launch {
             try {
                 config.saveProvider(
@@ -129,6 +133,8 @@ class ProviderEditorViewModel(
                 _uiState.update { it.copy(done = true) }
             } catch (_: IllegalArgumentException) {
                 // 仓库的规矩和表单是同一套，走到这里说明这一家刚好在别处被改了：留在这一页，改一改再存
+            } finally {
+                saving = false
             }
         }
     }

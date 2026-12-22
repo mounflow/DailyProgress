@@ -50,8 +50,16 @@ class ChatUseCases(
     suspend fun prepareSend(conversationId: Long, userText: String, added: List<ContextItem>): PreparedSend {
         val ready = ready()
         val detail = detail(conversationId)
-        // 从入口进来就该带着那条记录：自动开口的那句没发出去时（比如当时还没配置好），第一句是用户自己写的，也带上
-        val own: List<ContextItem> = if (detail.messages.isEmpty()) listOfNotNull(detail.conversation.entryId?.let { sources.entry(it) }) else emptyList()
+        // 从入口进来就该带着自己的资料：自动开口的那句没发出去时（比如当时还没配置好），第一句是用户自己写的，也带上。
+        // 讨论、整理带记录；复盘带那一天或那一周的执行统计（周复盘带着上一周期的总体完成率）；教练什么都不带
+        val own: List<ContextItem> = if (detail.messages.isEmpty()) {
+            val c = detail.conversation
+            when (c.kind) {
+                ConversationKind.DAILY_REVIEW -> listOfNotNull(c.refDate?.let { sources.dayStats(it) })
+                ConversationKind.WEEKLY_REVIEW -> listOfNotNull(c.refDate?.let { sources.periodStats(it, it.plusDays(6)) })
+                else -> listOfNotNull(c.entryId?.let { sources.entry(it) })
+            }
+        } else emptyList()
         val plan = plan(detail.messages.lastOrNull()?.attachments.orEmpty(), added + own)
         val userMessageId = conversations.append(
             ChatMessage(conversationId = conversationId, role = MessageRole.USER, content = userText, attachments = plan.manifest, createdAt = clock.instant()),

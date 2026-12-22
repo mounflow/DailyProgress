@@ -4,6 +4,7 @@ import com.dailyprogress.app.ai.model.AiErrorKind
 import com.dailyprogress.app.ai.model.AiException
 import com.dailyprogress.app.ai.model.AiMode
 import com.dailyprogress.app.di.AppContainer
+import com.dailyprogress.app.domain.model.AiProvider
 import com.dailyprogress.app.domain.model.WorkspaceEntry
 import com.dailyprogress.app.domain.usecase.ai.RelatedKeywords
 import com.dailyprogress.app.domain.usecase.workspace.FindRelated
@@ -278,5 +279,27 @@ class RelatedViewModelTest {
         advanceUntilIdle()
         assertNull(vm.uiState.value.result)
         assertFalse(vm.uiState.value.loading)
+    }
+
+    @Test fun `configuring ai while the page is open makes it usable`() = runTest(main.dispatcher) {
+        useAi(withProvider = false)
+        container.aiConfigRepository.agreeKeywordExtraction()
+        val current = save("部署笔记", "今天试了试 python 的 web 服务")
+        val friend = save("启动很慢", "服务起来要等一分多钟")
+        ai.text("""{"keywords": ["服务"]}""")
+        val vm = vm(current, container.relatedKeywords)
+        val before = until(vm.uiState) { !it.loading }
+        settle()
+        assertFalse(before.aiConfigured)
+        assertTrue(ai.calls.isEmpty())
+        // 用户去设置页配好了 AI 再回来（找相关记录这个页面一直在返回栈里，不会重新建）
+        container.aiConfigRepository.saveProvider(
+            AiProvider(name = "新的一家", baseUrl = "https://new.example/v1", models = listOf("m1"), defaultModel = "m1", hasKey = true, createdAt = clock.instant()),
+            "sk-test-123",
+        )
+        val after = until(vm.uiState) { it.aiConfigured && it.aiKeywords.isNotEmpty() }
+        assertEquals(listOf("服务"), after.aiKeywords)
+        assertEquals(listOf(friend), after.result!!.candidates.map { it.entry.id })
+        assertEquals(1, ai.calls.size)
     }
 }

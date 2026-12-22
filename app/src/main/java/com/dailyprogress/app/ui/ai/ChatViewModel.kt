@@ -96,6 +96,12 @@ class ChatViewModel(
     private var watching: Job? = null
     private var generating: Job? = null
 
+    /** 同步的“正在发 / 正在重新生成”的闸门：generating 要等准备请求的 IO 做完才点亮，连点两下会漏进去两次 */
+    private var sending = false
+
+    /** 同步的“正在存为成果”的闸门：连点两下存会存出两份 */
+    private var saving = false
+
     /** 正在替换的那条半截回复：重新生成的时候先不让它显示，新的来了才换上 */
     private var replacing: Long? = null
     private var flashJob: Job? = null
@@ -119,6 +125,7 @@ class ChatViewModel(
 
     /** 发输入框里的话。空白不发 */
     fun send() {
+        if (_uiState.value.generating || sending) return
         val text = _uiState.value.input
         if (text.isBlank()) return
         val id = detail?.conversation?.id ?: return
@@ -134,22 +141,35 @@ class ChatViewModel(
      * 两种都不重复写用户的话
      */
     fun regenerate() {
-        if (_uiState.value.loading || _uiState.value.generating) return
+        if (_uiState.value.loading || _uiState.value.generating || sending) return
         val id = detail?.conversation?.id ?: return
         val messages = detail?.messages.orEmpty()
         val last = messages.lastOrNull() ?: return
         val cut = last.role == MessageRole.ASSISTANT && last.status == MessageStatus.INTERRUPTED
         val asked = if (cut) messages.lastOrNull { it.role == MessageRole.USER } else last
         if (asked == null || asked.role != MessageRole.USER) return
+        sending = true
         generating = viewModelScope.launch {
-            val send = try {
-                chats.prepareResend(id, asked.id)
-            } catch (e: AiException) {
-                failed(e)
-                return@launch
+            try {
+                val send = try {
+                    chats.prepareResend(id, asked.id)
+                } catch (e: AiException) {
+                    failed(e)
+                    return@launch
+                } catch (_: IllegalStateException) {
+                    // 这次对话已经不在了
+                    close()
+                    return@launch
+                } catch (_: IllegalArgumentException) {
+                    // 那条用户的话已经不在了
+                    close()
+                    return@launch
+                }
+                begin(replace = if (cut) last.id else null)
+                reply(send, replace = if (cut) last.id else null)
+            } finally {
+                sending = false
             }
-            begin(replace = if (cut) last.id else null)
-            reply(send, replace = if (cut) last.id else null)
         }
     }
 
@@ -172,6 +192,8 @@ class ChatViewModel(
         val id = detail?.conversation?.id ?: return
         if (!_uiState.value.confirmDelete) return
         _uiState.update { it.copy(confirmDelete = false) }
+        // 正在生成的连接先断掉：不会再往已经删掉的对话里写字
+        generating?.cancel()
         viewModelScope.launch {
             chats.delete(id)
             close()
@@ -192,18 +214,24 @@ class ChatViewModel(
 
     /** 标题空白不能存。存好了问话收起来，说一声 */
     fun confirmSave() {
+        if (saving) return
         val ask = _uiState.value.save ?: return
         if (ask.title.isBlank()) return
+        saving = true
         viewModelScope.launch {
             try {
-                // 标题首尾的空白由仓库去掉
-                saver.save(ask.message.conversationId, ask.message.id, ask.title, ask.type)
-            } catch (_: IllegalArgumentException) {
-                // 对话或者这条消息已经不在了：页面自己会关
-                return@launch
+                try {
+                    // 标题首尾的空白由仓库去掉
+                    saver.save(ask.message.conversationId, ask.message.id, ask.title, ask.type)
+                } catch (_: IllegalArgumentException) {
+                    // 对话或者这条消息已经不在了：页面自己会关
+                    return@launch
+                }
+                _uiState.update { it.copy(save = null) }
+                flash(SAVED)
+            } finally {
+                saving = false
             }
-            _uiState.update { it.copy(save = null) }
-            flash(SAVED)
         }
     }
 
@@ -334,6 +362,7 @@ class ChatViewModel(
     private fun watch(id: Long) {
         watching?.cancel()
         generating?.cancel()
+        sending = false
         searchJob?.cancel()
         searchJob = null
         detail = null
@@ -391,22 +420,27 @@ class ChatViewModel(
 
     /** 用户的话先写进对话，再准备请求（调用的时候页面已经读出来了）。正在生成的时候不发；没配置好 AI 时什么都不写 */
     private fun deliver(id: Long, text: String, added: List<ContextItem> = emptyList()) {
-        if (_uiState.value.generating) return
+        if (_uiState.value.generating || sending) return
+        sending = true
         generating = viewModelScope.launch {
-            val send = try {
-                chats.prepareSend(id, text, added)
-            } catch (e: AiException) {
-                failed(e)
-                return@launch
-            } catch (e: IllegalStateException) {
-                // 这次对话已经不在了
-                close()
-                return@launch
+            try {
+                val send = try {
+                    chats.prepareSend(id, text, added)
+                } catch (e: AiException) {
+                    failed(e)
+                    return@launch
+                } catch (e: IllegalStateException) {
+                    // 这次对话已经不在了
+                    close()
+                    return@launch
+                }
+                // 用户的话写下去了，待发的附带跟着走了
+                _uiState.update { it.copy(input = "", pending = emptyList()) }
+                begin(replace = null)
+                reply(send, replace = null)
+            } finally {
+                sending = false
             }
-            // 用户的话写下去了，待发的附带跟着走了
-            _uiState.update { it.copy(input = "", pending = emptyList()) }
-            begin(replace = null)
-            reply(send, replace = null)
         }
     }
 
@@ -452,19 +486,26 @@ class ChatViewModel(
         }
         val content = text.toString()
         val error = when {
-            failure == null -> {
-                chats.finishReply(send, content, MessageStatus.OK, replace)
-                null
-            }
+            failure == null -> if (finish(send, content, MessageStatus.OK, replace)) null else return
             // 已经有字的留着，标“生成中断”；一个字都没有的不写
             content.isNotEmpty() -> {
-                chats.finishReply(send, content, MessageStatus.INTERRUPTED, replace)
+                if (!finish(send, content, MessageStatus.INTERRUPTED, replace)) return
                 failure
             }
             else -> failure
         }
         _uiState.update { it.copy(generating = false, streaming = "", error = error?.let(AiErrorText::of)) }
         render()
+    }
+
+    /** 把回复写回对话。写不进去（对话在这期间在别处被删掉了）就收起这一页，不让数据库的错冒出去 */
+    private suspend fun finish(send: PreparedSend, content: String, status: MessageStatus, replace: Long?): Boolean = try {
+        chats.finishReply(send, content, status, replace)
+        true
+    } catch (_: Exception) {
+        _uiState.update { it.copy(generating = false, streaming = "") }
+        close()
+        false
     }
 
     private fun flash(text: String) {

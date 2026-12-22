@@ -1,5 +1,6 @@
 package com.dailyprogress.app.domain.usecase.ai
 
+import com.dailyprogress.app.ai.prompt.PromptManager
 import com.dailyprogress.app.ai.model.AiErrorKind
 import com.dailyprogress.app.ai.model.AiException
 import com.dailyprogress.app.ai.model.AiMode
@@ -10,6 +11,9 @@ import com.dailyprogress.app.ai.model.TurnRole
 import com.dailyprogress.app.di.AppContainer
 import com.dailyprogress.app.domain.model.ArtifactType
 import com.dailyprogress.app.domain.model.ConversationKind
+import com.dailyprogress.app.domain.model.PlanInput
+import com.dailyprogress.app.domain.model.ScheduleType
+import com.dailyprogress.app.domain.model.ValueType
 import com.dailyprogress.app.domain.model.MessageRole
 import com.dailyprogress.app.domain.model.MessageStatus
 import com.dailyprogress.app.domain.model.WorkspaceEntry
@@ -181,6 +185,35 @@ class ChatUseCasesTest {
         val coach = send(open(ConversationStart.Coach), "你好")
         assertTrue(coach.request.context.isEmpty())
         assertTrue(coach.manifest.isEmpty())
+    }
+
+    @Test fun `a review carries the stats of its day or week even when it opens by itself`() = runTest(main.dispatcher) {
+        val words = container.planRepository.create(PlanInput("背单词", ScheduleType.DAILY, valueType = ValueType.COUNT, unit = "个", targetValue = 50.0), d("2026-12-01"))
+        for (date in listOf("14", "15", "16", "18")) container.progressRepository.save(words, d("2026-12-$date"), 50.0)
+        // 每日复盘：自动开口的这一句就带着 12-18 那天的执行统计
+        val day = open(ConversationStart.DayReview(d("2026-12-18")))
+        val daily = send(day, PromptManager.firstMessage(AiMode.DAILY_REVIEW))
+        val dayStats = daily.request.context.single() as ContextItem.DayStats
+        assertEquals(d("2026-12-18"), dayStats.date)
+        assertEquals(listOf("应做 1，已完成 1", "背单词：已完成，记录 50/50 个"), dayStats.lines)
+        assertEquals(listOf(Attachment("dayStats", date = "2026-12-18")), daily.manifest)
+        assertEquals(daily.manifest, messages(day).single().attachments)
+        // 第二轮：统计按现在库里的数字重新算，不重复列
+        chats.finishReply(daily, "好", MessageStatus.OK)
+        container.taskRepository.add("取快递", d("2026-12-18"), done = true)
+        val second = send(day, "再细一点")
+        val again = second.request.context.single() as ContextItem.DayStats
+        assertEquals(listOf("应做 2，已完成 2", "背单词：已完成，记录 50/50 个", "临时任务「取快递」：已完成"), again.lines)
+        assertEquals(daily.manifest, second.manifest)
+        // 每周复盘：12-14 到 12-20 整周，加上上一周（12-07 到 12-13）的总体完成率
+        val week = open(ConversationStart.WeekReview(d("2026-12-14")))
+        val weekly = send(week, PromptManager.firstMessage(AiMode.WEEKLY_REVIEW))
+        val period = weekly.request.context.single() as ContextItem.PeriodStats
+        assertEquals(d("2026-12-14") to d("2026-12-20"), period.from to period.to)
+        assertEquals(listOf("整体：应做 8，已完成 5，完成率 63%", "背单词（每天 · 50 个）：应做 7，完成 4，累计 200 个", "临时任务：应做 1，完成 1"), period.lines)
+        assertEquals(0, period.previousRate)
+        assertEquals(listOf(Attachment("periodStats", from = "2026-12-14", to = "2026-12-20")), weekly.manifest)
+        assertEquals(weekly.manifest, messages(week).single().attachments)
     }
 
     @Test fun `a trashed entry cannot be attached`() = runTest(main.dispatcher) {

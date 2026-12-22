@@ -249,4 +249,28 @@ class OpenAiCompatAdapterTest {
         assertEquals(listOf("一"), first)
         assertTrue("连接没有断开", ended.await(2, TimeUnit.SECONDS))
     }
+
+    @Test fun `a malformed base url is reported as a wrong address, not a crash`() {
+        val adapter = OpenAiCompatAdapter(timeouts = short)
+        for (url in listOf("https://a b/v1", "https://a:abc/v1", "not a url")) {
+            val e = try {
+                collect(adapter, ProviderConfig(url, "sk-test-abc", "m1"))
+                throw AssertionError("应该出错：$url")
+            } catch (e: AiException) {
+                e
+            }
+            assertEquals(url, AiErrorKind.NOT_FOUND, e.kind)
+        }
+    }
+
+    @Test fun `a key with a line break is reported as an invalid key, not a crash`() {
+        val adapter = OpenAiCompatAdapter(timeouts = short)
+        val e = try {
+            collect(adapter, ProviderConfig(server.url("/v1").toString(), "sk-test\nX-Evil: 1", "m1"))
+            throw AssertionError("应该出错")
+        } catch (e: AiException) {
+            e
+        }
+        assertEquals(AiErrorKind.AUTH, e.kind)
+    }
 }

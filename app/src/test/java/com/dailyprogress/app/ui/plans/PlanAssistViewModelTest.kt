@@ -186,4 +186,20 @@ class PlanAssistViewModelTest {
         assertNull(vm.uiState.value.problem)
         assertNull(vm.uiState.value.advice)
     }
+
+    @Test fun `using the plan twice hands it over only once`() = runTest(main.dispatcher) {
+        start()
+        val vm = vm()
+        until(vm.uiState) { it.aiConfigured }
+        vm.onDescriptionChange("想背单词")
+        ai.text(good)
+        vm.generate()
+        until(vm.uiState) { it.advice != null }
+        vm.use()
+        assertNotNull(container.planSuggestionSlot.take())
+        // 已经交出去了（新建计划页拿走了）：这一页再点一次“使用”不会又放一份进去，不然下次新建计划会被悄悄填上
+        vm.use()
+        assertTrue(vm.uiState.value.used)
+        assertNull(container.planSuggestionSlot.take())
+    }
 }

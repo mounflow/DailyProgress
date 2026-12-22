@@ -10,7 +10,6 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -45,19 +44,28 @@ class RelatedViewModel(
     val uiState: StateFlow<RelatedUiState> = _uiState
     private val aiKeywords = MutableStateFlow<List<String>>(emptyList())
     private var extracting: Job? = null
+    private var asked = false      // 这一个页面已经问过（设置流会重复给同样的值，问过的不再问；下次进页面再问）
 
     init {
         viewModelScope.launch {
-            val setting = keywords?.observeSetting()?.first()
-            if (setting != null) _uiState.update { it.copy(aiConfigured = setting.configured) }
             // 候选跟着记录和 AI 关键词变：本机结果先出来，关键词到了再给一遍（从候选点进去删掉一条再返回，它就不在了）
             launch {
                 aiKeywords.flatMapLatest { find.observe(entryId, it) }.collect { result ->
                     _uiState.update { it.copy(result = result, loading = false) }
                 }
             }
-            if (setting != null && setting.enabled) {
-                if (setting.needsConsent) _uiState.update { it.copy(askConsent = true) } else extract()
+            val source = keywords ?: return@launch
+            // 设置一直盯着：去设置页配好 AI 再回来（这个页面还留在返回栈里，不会重建），马上就能用
+            source.observeSetting().collect { setting ->
+                _uiState.update { it.copy(aiConfigured = setting.configured) }
+                if (!setting.enabled) return@collect
+                when {
+                    setting.needsConsent -> if (!asked) {
+                        asked = true
+                        _uiState.update { it.copy(askConsent = true) }
+                    }
+                    aiKeywords.value.isEmpty() -> extract()
+                }
             }
         }
     }

@@ -86,12 +86,23 @@ class OpenAiCompatAdapter(baseClient: OkHttpClient = OkHttpClient(), timeouts: A
             put("temperature", request.temperature)
             put("max_tokens", request.maxTokens)
         }.toString()
-        val builder = Request.Builder()
-            .url(config.baseUrl.trim().trimEnd('/') + "/chat/completions")
-            .post(body.toRequestBody("application/json".toMediaType()))
-            .header("Accept", if (stream) "text/event-stream" else "application/json")
-        // 密钥不是空白才带（架构 7.2）
-        if (config.apiKey.isNotBlank()) builder.header("Authorization", "Bearer ${config.apiKey.trim()}")
+        // 地址或密钥是坏的（比如从备份恢复回来的设置）：OkHttp 会抛 IllegalArgumentException，这里换成正常的错，不让它冒出去崩掉
+        val builder = try {
+            Request.Builder()
+                .url(config.baseUrl.trim().trimEnd('/') + "/chat/completions")
+                .post(body.toRequestBody("application/json".toMediaType()))
+                .header("Accept", if (stream) "text/event-stream" else "application/json")
+        } catch (e: IllegalArgumentException) {
+            throw AiException(AiErrorKind.NOT_FOUND)
+        }
+        // 密钥不是空白才带（架构 7.2）；带换行的密钥会让 OkHttp 拒绝这个头
+        if (config.apiKey.isNotBlank()) {
+            try {
+                builder.header("Authorization", "Bearer ${config.apiKey.trim()}")
+            } catch (e: IllegalArgumentException) {
+                throw AiException(AiErrorKind.AUTH)
+            }
+        }
         return builder.build()
     }
 

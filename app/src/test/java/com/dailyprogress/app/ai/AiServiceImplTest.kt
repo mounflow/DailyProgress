@@ -109,7 +109,8 @@ class AiServiceImplTest {
         val time = runBlocking { AiServiceImpl(script).ping(config) }
         assertTrue("用了 $time", time > Duration.ZERO && time < Duration.ofSeconds(5))
         assertEquals(16, script.requests.single().first.maxTokens)
-        assertEquals(0.0, script.requests.single().first.temperature, 0.0)
+        // 智谱的 temperature 区间不含 0：测试连接也用 0.1（设计文档决定 6）
+        assertEquals(0.1, script.requests.single().first.temperature, 0.0)
         assertTrue(script.requests.single().first.systemPrompt.isNotEmpty())
         assertEquals(1, script.requests.single().first.turns.size)
         try {
