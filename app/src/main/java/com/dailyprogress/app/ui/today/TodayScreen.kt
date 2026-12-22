@@ -48,11 +48,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dailyprogress.app.domain.model.Task
@@ -253,9 +255,11 @@ private fun TodayList(state: TodayUiState, actions: TodayActions, withGoals: Boo
         }
         if (withGoals) StageGoalRow(state.stageGoals, actions.onOpenGoal, pagePadding = 0.dp)
         if (state.items.isEmpty() && state.weeklyGoals.isEmpty()) {
-            // 至少占满这一屏剩下的高度，说明和按钮才落在正中
+            // 至少占满这一屏剩下的高度，说明和按钮才落在正中；看今天时底部给 AI 入口留出位置（卡片约 56dp 加 10dp 间隔），
+            // 不然空状态顶满一屏，卡片落在屏幕外面
             val taken = 12.dp + if (state.isToday) 0.dp else Dimens.pillHeight + Dimens.cardGap
-            EmptyState("这一天没有要做的事。", "新建计划", actions.onNewPlan, Modifier.fillMaxWidth().heightIn(min = viewport - taken))
+            val aiSpace = if (state.isToday) with(LocalDensity.current) { 66.sp.toDp() } else 0.dp   // 跟着字体大小走
+            EmptyState("这一天没有要做的事。", "新建计划", actions.onNewPlan, Modifier.fillMaxWidth().heightIn(min = viewport - taken - aiSpace))
         } else {
             if (state.items.isNotEmpty()) DayListCard(state, actions)
             if (state.weeklyGoals.isNotEmpty()) {

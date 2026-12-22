@@ -1,7 +1,9 @@
 package com.dailyprogress.app.ui.settings
 
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
@@ -16,8 +18,10 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.Density
 import com.dailyprogress.app.ui.assertColour
 import com.dailyprogress.app.ui.assertTextWhole
+import com.dailyprogress.app.ui.fitsOnOneLine
 import com.dailyprogress.app.ui.textColorOf
 import com.dailyprogress.app.ui.theme.DailyProgressTheme
 import com.dailyprogress.app.ui.theme.LightColors
@@ -97,6 +101,21 @@ class AiSettingsScreenTest {
         assertEquals(listOf<Long?>(null, 2L), r.opened)
         assertEquals(1, r.keywords)
         assertEquals(1, r.back)
+    }
+
+    @Test fun `with large text each data row stays on one line`() {
+        compose.setContent {
+            val density = LocalDensity.current.density
+            CompositionLocalProvider(LocalDensity provides Density(density, fontScale = 1.3f)) {
+                DailyProgressTheme { AiSettingsContent(configured(), Recorder().actions()) }
+            }
+        }
+        for (what in listOf("讨论、整理", "复盘", "问教练", "制定计划")) {
+            assertTrue("$what 折行了", fitsOnOneLine(compose.onNodeWithText(what)))
+        }
+        for (data in listOf("你选中的那几条记录", "那一天或那一周的完成情况", "只有你点“附带”选中的内容", "你输入的目标描述")) {
+            assertTrue("$data 折行了", fitsOnOneLine(compose.onNodeWithText(data)))
+        }
     }
 
     @Test fun `nothing configured says so and offers to add one`() {

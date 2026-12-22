@@ -419,6 +419,14 @@ class TodayScreenTest {
         compose.onNodeWithTag("today-ai-notice").assertDoesNotExist()
     }
 
+    @Test fun `an empty day still shows the ai cards without scrolling`() {
+        val s = state(emptyList()).copy(aiConfigured = true)
+        compose.setContent { DailyProgressTheme { TodayContent(s, TodayActions()) } }
+        compose.onNodeWithText("这一天没有要做的事。").assertIsDisplayed()
+        compose.onNodeWithTag("today-review").assertIsDisplayed()
+        compose.onNodeWithTag("today-coach").assertIsDisplayed()
+    }
+
     @Test fun `other days do not show the ai cards`() {
         val other = state(listOf(item("背单词", ItemState.MISSED)))
             .copy(isToday = false, dayTitle = "12月18日 周五", aiConfigured = true, aiNotice = "还没有应做项")

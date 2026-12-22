@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -30,11 +31,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dailyprogress.app.ui.components.AppBottomSheet
 import com.dailyprogress.app.ui.components.AppCard
@@ -100,6 +103,8 @@ fun AiSettingsContent(state: AiSettingsUiState, actions: AiSettingsActions) {
                 }
                 SectionTitle("哪些功能会发送哪些数据")
                 AppCard(Modifier.fillMaxWidth()) {
+                    // 标签一列最窄 68sp（跟着字体大小走：1.0 倍时连间隔 76dp，和原来一样）：四行对齐；“讨论、整理”大字时也不折行
+                    val labelMin = with(LocalDensity.current) { 68.sp.toDp() }
                     for ((what, data) in listOf(
                         "讨论、整理" to "你选中的那几条记录",
                         "复盘" to "那一天或那一周的完成情况",
@@ -109,7 +114,7 @@ fun AiSettingsContent(state: AiSettingsUiState, actions: AiSettingsActions) {
                         Row(Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
                             Text(
                                 what, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.W700), color = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.width(76.dp),
+                                modifier = Modifier.widthIn(min = labelMin).padding(end = 8.dp),
                             )
                             Text(
                                 data, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.W400), color = MaterialTheme.colorScheme.onSurfaceVariant,
