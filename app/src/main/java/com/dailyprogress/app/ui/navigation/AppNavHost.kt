@@ -29,6 +29,8 @@ import androidx.navigation.navArgument
 import com.dailyprogress.app.di.AppContainer
 import com.dailyprogress.app.domain.model.ArtifactType
 import com.dailyprogress.app.domain.usecase.ai.ConversationStart
+import com.dailyprogress.app.ui.ai.ChatHistoryScreen
+import com.dailyprogress.app.ui.ai.ChatHistoryViewModel
 import com.dailyprogress.app.ui.ai.ChatScreen
 import com.dailyprogress.app.ui.ai.ChatViewModel
 import java.time.LocalDate
@@ -253,6 +255,14 @@ fun AppNavHost(navController: NavHostController, container: AppContainer, modifi
         composable(Routes.SETTINGS_ABOUT) {
             AboutScreen(onBack = { navController.popBackStack() })
         }
+        composable(Routes.CONVERSATIONS) {
+            val vm: ChatHistoryViewModel = viewModel(factory = viewModelFactory { initializer { container.chatHistoryViewModel() } })
+            ChatHistoryScreen(
+                viewModel = vm,
+                onBack = { navController.popBackStack() },
+                onOpen = { navController.navigate(Routes.conversation(it)) { launchSingleTop = true } },
+            )
+        }
         composable(Routes.CONVERSATION, arguments = listOf(navArgument("conversationId") { type = NavType.LongType })) { entry ->
             ChatRoute(container, conversationId = entry.arguments?.getLong("conversationId"), start = null, navController)
         }
@@ -301,7 +311,7 @@ private fun ChatRoute(container: AppContainer, conversationId: Long?, start: Con
     ChatScreen(
         viewModel = vm,
         onBack = { navController.popBackStack() },
-        onOpenHistory = { /* 历史页是任务 13 的 */ },
+        onOpenHistory = { navController.navigate(Routes.CONVERSATIONS) { launchSingleTop = true } },
         onOpenSettings = { navController.navigate(Routes.SETTINGS_AI) { launchSingleTop = true } },
         onDone = { navController.popBackStack() },
     )

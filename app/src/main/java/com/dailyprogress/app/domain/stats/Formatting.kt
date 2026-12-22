@@ -4,7 +4,10 @@ import com.dailyprogress.app.domain.model.DateRange
 import com.dailyprogress.app.domain.model.PlanConfig
 import com.dailyprogress.app.domain.model.ScheduleType
 import com.dailyprogress.app.domain.model.ValueType
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
+import java.util.Locale
 import java.time.YearMonth
 import java.time.temporal.ChronoUnit
 import kotlin.math.abs
@@ -66,6 +69,13 @@ object Formatting {
     fun dayTitle(date: LocalDate, today: LocalDate): String {
         val label = "${dateLabel(date)} 周${WEEKDAY_CHARS[date.dayOfWeek.value - 1]}"
         return if (date == today) "今天 · $label" else label
+    }
+
+    /** “12月19日 21:04”；不是同一年的带上年份“2025年12月19日 21:04” */
+    fun dateTime(instant: Instant, zone: ZoneId, today: LocalDate): String {
+        val at = instant.atZone(zone)
+        val time = String.format(Locale.ROOT, "%02d:%02d", at.hour, at.minute)
+        return "${entryDate(at.toLocalDate(), today)} $time"
     }
 
     /** “12月14日–12月20日” */

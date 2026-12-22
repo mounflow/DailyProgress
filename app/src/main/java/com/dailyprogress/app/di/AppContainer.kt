@@ -59,6 +59,7 @@ import com.dailyprogress.app.ui.workspace.ArtifactViewModel
 import com.dailyprogress.app.ui.stats.StatsViewModel
 import com.dailyprogress.app.ui.today.TodayViewModel
 import com.dailyprogress.app.ui.workspace.EntryDetailViewModel
+import com.dailyprogress.app.ui.ai.ChatHistoryViewModel
 import com.dailyprogress.app.ui.ai.ChatViewModel
 import com.dailyprogress.app.ui.settings.AiSettingsViewModel
 import com.dailyprogress.app.ui.settings.DataViewModel
@@ -133,6 +134,7 @@ class AppContainer(
     fun aiSettingsViewModel(): AiSettingsViewModel = AiSettingsViewModel(aiConfigRepository)
     fun chatViewModel(conversationId: Long?, start: ConversationStart?): ChatViewModel =
         ChatViewModel(conversationId, start, chatUseCases, startConversation, saveArtifact, attachmentSource, aiConfigRepository, clock)
+    fun chatHistoryViewModel(): ChatHistoryViewModel = ChatHistoryViewModel(conversationRepository, clock)
     fun providerEditorViewModel(providerId: Long?): ProviderEditorViewModel = ProviderEditorViewModel(providerId, aiConfigRepository, testConnection, clock)
     fun artifactViewModel(artifactId: Long): ArtifactViewModel = ArtifactViewModel(artifactId, observeArtifactDetail, artifactRepository, clock)
 

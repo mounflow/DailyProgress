@@ -9,6 +9,8 @@ import com.dailyprogress.app.testutil.Fixtures.d
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.time.DayOfWeek
+import java.time.Instant
+import java.time.ZoneOffset
 import java.time.YearMonth
 
 class FormattingTest {
@@ -19,6 +21,14 @@ class FormattingTest {
         assertEquals("1月1日", Formatting.entryDate(d("2026-01-01"), today))
         assertEquals("2025年12月31日", Formatting.entryDate(d("2025-12-31"), today))
         assertEquals("2027年1月1日", Formatting.entryDate(d("2027-01-01"), today))
+    }
+
+    @Test fun `conversation times show the date and minute, with the year when it is not this year`() {
+        assertEquals("12月19日 21:04", Formatting.dateTime(Instant.parse("2026-12-19T21:04:59Z"), ZoneOffset.UTC, today))
+        assertEquals("12月19日 00:05", Formatting.dateTime(Instant.parse("2026-12-19T00:05:00Z"), ZoneOffset.UTC, today))
+        assertEquals("2025年12月19日 21:04", Formatting.dateTime(Instant.parse("2025-12-19T21:04:00Z"), ZoneOffset.UTC, today))
+        // 时区跟着 clock 走：UTC 的 21:04 在东八区是第二天 05:04
+        assertEquals("12月20日 05:04", Formatting.dateTime(Instant.parse("2026-12-19T21:04:00Z"), ZoneOffset.ofHours(8), today))
     }
 
     @Test fun `schedule summaries`() {

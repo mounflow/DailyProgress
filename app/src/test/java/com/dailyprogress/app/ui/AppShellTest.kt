@@ -295,4 +295,38 @@ class AppShellTest {
         val rootHeight = with(compose.density) { compose.onRoot().fetchSemanticsNode().size.height.toDp() }
         assertEquals((rootHeight - 48.dp).value, compose.onNodeWithTag("tab-today").getBoundsInRoot().bottom.value, 0.01f)
     }
+
+    @Test fun `the chat page leads to its history and back`() {
+        val container = (compose.activity.application as DailyProgressApp).container
+        val now = Instant.now()
+        val entryId = runBlocking {
+            val id = container.workspaceRepository.save(com.dailyprogress.app.domain.model.WorkspaceEntry(title = "C语言笔记", content = "malloc", createdAt = now, updatedAt = now))
+            val talk = container.conversationRepository.create(
+                com.dailyprogress.app.domain.model.Conversation(kind = com.dailyprogress.app.domain.model.ConversationKind.ENTRY_DISCUSSION, title = "C语言笔记", entryId = id, createdAt = now, updatedAt = now),
+            )
+            container.conversationRepository.append(
+                com.dailyprogress.app.domain.model.ChatMessage(conversationId = talk, role = com.dailyprogress.app.domain.model.MessageRole.USER, content = "请和我讨论这条记录。", createdAt = now),
+            )
+            id
+        }
+        compose.onNodeWithTag("tab-workspace").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("entry-row-$entryId").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("entry-row-$entryId").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("detail-conversation-1").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("detail-conversation-1").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("page-chat").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("chat-history").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("conversation-1").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("page-conversations").assertIsDisplayed()
+        compose.onNodeWithText("讨论：C语言笔记").assertIsDisplayed()
+        // 从历史点进对话：回到对话页；再返回又回到历史
+        compose.onNodeWithTag("conversation-1").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("page-chat").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("请和我讨论这条记录。").assertIsDisplayed()
+        compose.onNodeWithContentDescription("返回").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("page-conversations").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithContentDescription("返回").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("page-chat").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("讨论：C语言笔记").assertIsDisplayed()
+    }
 }
