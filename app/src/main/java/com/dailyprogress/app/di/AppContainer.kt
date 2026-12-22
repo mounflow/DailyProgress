@@ -41,6 +41,14 @@ import com.dailyprogress.app.domain.usecase.workspace.ObserveWorkspace
 import com.dailyprogress.app.domain.usecase.settings.BackupUseCases
 import com.dailyprogress.app.domain.usecase.today.ObserveDay
 import com.dailyprogress.app.domain.usecase.today.RecordProgress
+import com.dailyprogress.app.domain.usecase.ai.AttachmentSource
+import com.dailyprogress.app.domain.usecase.ai.ChatUseCases
+import com.dailyprogress.app.domain.usecase.ai.ExtractKeywords
+import com.dailyprogress.app.domain.usecase.ai.RelatedKeywords
+import com.dailyprogress.app.domain.usecase.ai.SaveArtifact
+import com.dailyprogress.app.domain.usecase.ai.StartConversation
+import com.dailyprogress.app.domain.usecase.ai.SuggestPlan
+import com.dailyprogress.app.domain.usecase.ai.TestConnection
 import com.dailyprogress.app.domain.usecase.workspace.TrashUseCases
 import com.dailyprogress.app.ui.plans.PlanDetailViewModel
 import com.dailyprogress.app.ui.plans.PlanEditorViewModel
@@ -105,7 +113,8 @@ class AppContainer(
     fun entryEditorViewModel(entryId: Long?): EntryEditorViewModel = EntryEditorViewModel(entryId, workspaceRepository, settings, clock)
     fun workspaceViewModel(): WorkspaceViewModel = WorkspaceViewModel(observeWorkspace, clock)
     fun entryDetailViewModel(entryId: Long): EntryDetailViewModel = EntryDetailViewModel(entryId, observeEntryDetail, workspaceRepository, clock)
-    fun relatedViewModel(entryId: Long): RelatedViewModel = RelatedViewModel(entryId, FindRelated(workspaceRepository, computeDispatcher))
+    val findRelated = FindRelated(workspaceRepository, computeDispatcher)
+    fun relatedViewModel(entryId: Long): RelatedViewModel = RelatedViewModel(entryId, findRelated)
 
     val observeArtifactDetail = ObserveArtifactDetail(artifactRepository, workspaceRepository)
     val exportWorkspace = ExportWorkspace(workspaceRepository, artifactRepository)
@@ -116,6 +125,16 @@ class AppContainer(
     val backupUseCases = BackupUseCases(BackupStoreImpl(database, clock), BackupCodec)
     fun dataViewModel(): DataViewModel = DataViewModel(backupUseCases, exportWorkspace)
     fun artifactViewModel(artifactId: Long): ArtifactViewModel = ArtifactViewModel(artifactId, observeArtifactDetail, artifactRepository, clock)
+
+    // AI（计划三）：附带资料从哪来、怎么开一个对话、怎么发和存、几个一次性的请求
+    val attachmentSource = AttachmentSource(workspaceRepository, planRepository, taskRepository, clock, computeDispatcher)
+    val startConversation = StartConversation(conversationRepository, workspaceRepository, clock)
+    val chatUseCases = ChatUseCases(conversationRepository, aiConfigRepository, attachmentSource, aiService, clock)
+    val saveArtifact = SaveArtifact(artifactRepository, conversationRepository)
+    val extractKeywords = ExtractKeywords(aiConfigRepository, aiService)
+    val relatedKeywords = RelatedKeywords(aiConfigRepository, extractKeywords)
+    val suggestPlan = SuggestPlan(aiConfigRepository, aiService, clock)
+    val testConnection = TestConnection(aiService)
 
     /** 应用一启动就要做、又不该挡着界面的事在这里跑。一个任务出错不带塌别的任务 */
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)

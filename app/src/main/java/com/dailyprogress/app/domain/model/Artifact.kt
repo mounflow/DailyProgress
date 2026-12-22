@@ -63,3 +63,6 @@ data class ChatMessage(
 )
 
 data class ConversationSummary(val conversation: Conversation, val messageCount: Int)
+
+/** 一次对话和它的消息，消息按先后 */
+data class ConversationDetail(val conversation: Conversation, val messages: List<ChatMessage>)

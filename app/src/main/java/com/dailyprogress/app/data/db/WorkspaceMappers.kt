@@ -93,6 +93,17 @@ fun AiConversationEntity.toDomain(): Conversation = Conversation(
     updatedAt = Instant.ofEpochMilli(updatedAt),
 )
 
+fun Conversation.toEntity() = AiConversationEntity(
+    id = id, kind = kind.name, title = title, entryId = entryId, refDate = refDate?.toEpochDay(),
+    createdAt = createdAt.toEpochMilli(), updatedAt = updatedAt.toEpochMilli(),
+)
+
+fun ChatMessage.toEntity() = AiMessageEntity(
+    id = id, conversationId = conversationId, role = role.name, content = content,
+    attachments = if (attachments.isEmpty()) null else lenientJson.encodeToString(attachmentsFormat, attachments),
+    status = status.name, createdAt = createdAt.toEpochMilli(),
+)
+
 fun AiMessageEntity.toDomain(): ChatMessage = ChatMessage(
     id = id,
     conversationId = conversationId,
