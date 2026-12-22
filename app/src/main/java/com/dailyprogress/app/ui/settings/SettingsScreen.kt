@@ -9,9 +9,11 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dailyprogress.app.ui.components.AppCard
 import com.dailyprogress.app.ui.components.AppTopBar
 import com.dailyprogress.app.ui.components.ListRow
@@ -20,7 +22,7 @@ import com.dailyprogress.app.ui.theme.Dimens
 import com.dailyprogress.app.ui.theme.appColors
 
 data class SettingsUiState(
-    val aiSubtitle: String = "还没有配置",      // 计划（三）：换成当前用的模型
+    val aiSubtitle: String = "还没有配置",      // 现在用的模型；没有配置好的是“还没有配置”
 )
 
 data class SettingsActions(
@@ -31,8 +33,9 @@ data class SettingsActions(
 )
 
 @Composable
-fun SettingsScreen(onBack: () -> Unit, onOpenAi: () -> Unit, onOpenData: () -> Unit, onOpenAbout: () -> Unit) {
-    SettingsContent(SettingsUiState(), SettingsActions(onBack = onBack, onOpenAi = onOpenAi, onOpenData = onOpenData, onOpenAbout = onOpenAbout))
+fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit, onOpenAi: () -> Unit, onOpenData: () -> Unit, onOpenAbout: () -> Unit) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    SettingsContent(state, SettingsActions(onBack = onBack, onOpenAi = onOpenAi, onOpenData = onOpenData, onOpenAbout = onOpenAbout))
 }
 
 /** 设置（设计文档 4.9）：一张卡片三行——AI 服务、数据、关于 */

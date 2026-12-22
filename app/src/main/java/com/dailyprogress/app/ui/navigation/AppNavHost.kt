@@ -46,7 +46,10 @@ import com.dailyprogress.app.ui.workspace.EntryDetailScreen
 import com.dailyprogress.app.ui.workspace.EntryDetailViewModel
 import com.dailyprogress.app.ui.settings.AboutScreen
 import com.dailyprogress.app.ui.settings.DataScreen
+import com.dailyprogress.app.ui.settings.AiSettingsScreen
+import com.dailyprogress.app.ui.settings.AiSettingsViewModel
 import com.dailyprogress.app.ui.settings.DataViewModel
+import com.dailyprogress.app.ui.settings.SettingsViewModel
 import com.dailyprogress.app.ui.settings.SettingsScreen
 import com.dailyprogress.app.ui.settings.TrashScreen
 import com.dailyprogress.app.ui.settings.TrashViewModel
@@ -213,12 +216,21 @@ fun AppNavHost(navController: NavHostController, container: AppContainer, modifi
             TrashScreen(viewModel = vm, onBack = { navController.popBackStack() })
         }
         composable(Routes.SETTINGS) {
+            val vm: SettingsViewModel = viewModel(factory = viewModelFactory { initializer { container.settingsViewModel() } })
             SettingsScreen(
+                viewModel = vm,
                 onBack = { navController.popBackStack() },
-                // 计划（三）接“AI 服务”
-                onOpenAi = { },
+                onOpenAi = { navController.navigate(Routes.SETTINGS_AI) { launchSingleTop = true } },
                 onOpenData = { navController.navigate(Routes.SETTINGS_DATA) },
                 onOpenAbout = { navController.navigate(Routes.SETTINGS_ABOUT) },
+            )
+        }
+        composable(Routes.SETTINGS_AI) {
+            val vm: AiSettingsViewModel = viewModel(factory = viewModelFactory { initializer { container.aiSettingsViewModel() } })
+            AiSettingsScreen(
+                viewModel = vm,
+                onBack = { navController.popBackStack() },
+                onOpenProvider = { /* 计划（三）任务 9 接编辑服务商 */ },
             )
         }
         composable(Routes.SETTINGS_DATA) {

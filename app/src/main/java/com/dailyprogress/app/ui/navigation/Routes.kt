@@ -17,6 +17,7 @@ object Routes {
     const val TRASH = "settings/recycle-bin"              // 回收站
     const val SETTINGS = "settings"
     const val SETTINGS_DATA = "settings/data"              // 数据：导出、导入、回收站
+    const val SETTINGS_AI = "settings/ai"                  // AI 服务：当前模型、服务商、关键词开关
     const val SETTINGS_ABOUT = "settings/about"
 
     fun planDetail(planId: Long): String = "plans/detail/$planId"

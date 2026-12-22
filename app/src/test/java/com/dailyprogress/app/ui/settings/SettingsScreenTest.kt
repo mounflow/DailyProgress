@@ -49,4 +49,11 @@ class SettingsScreenTest {
         compose.onNodeWithContentDescription("返回").performClick()
         assertEquals(1, r.back)
     }
+
+    @Test fun `the ai row names the current model`() {
+        compose.setContent { DailyProgressTheme { SettingsContent(SettingsUiState(aiSubtitle = "deepseek-chat"), Recorder().actions()) } }
+        compose.onNodeWithTag("settings-ai").assertIsDisplayed()
+        compose.onNodeWithText("deepseek-chat").assertIsDisplayed()
+        compose.onNodeWithText("还没有配置").assertDoesNotExist()
+    }
 }

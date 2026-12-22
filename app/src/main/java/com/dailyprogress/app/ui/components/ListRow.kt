@@ -33,6 +33,7 @@ enum class RowTone { NORMAL, DONE, ATTENTION }
 
 /**
  * 清单的一行：左边可以是状态圆，中间是名字和第二行（第二行后面可以跟一个浅绿小标签），右边是 trailing（数值，或上下两行）。
+ * 第二行小字是次要色（subtitleAccent 绿、subtitleError 红）。
  * NORMAL：透明底，名字正文色粗体；DONE：行底 rowDone，名字次要色、中等字重（PRD 4.2“打勾并弱化”）；
  * ATTENTION：暖色底，名字正文色粗体，圆圈用暖色描边（数值的颜色交给 trailing 自己定）。
  * 一行最矮 48dp、圆角 listRowRadius。状态圆只占 statusCircle 宽，它的 48dp 触摸区向四周伸出去，不挤名字。
@@ -46,6 +47,7 @@ fun ListRow(
     tone: RowTone = RowTone.NORMAL,
     subtitle: String? = null,
     subtitleAccent: Boolean = false,
+    subtitleError: Boolean = false,
     subtitleTag: String? = null,
     enabled: Boolean = true,
     onCircleClick: (() -> Unit)? = null,
@@ -101,7 +103,11 @@ fun ListRow(
                             subtitle,
                             modifier = Modifier.weight(1f, fill = false),
                             style = MaterialTheme.typography.bodyMedium.copy(fontWeight = if (done) FontWeight.W400 else FontWeight.W500),
-                            color = if (subtitleAccent) scheme.primary else scheme.onSurfaceVariant,
+                            color = when {
+                                subtitleError -> scheme.error
+                                subtitleAccent -> scheme.primary
+                                else -> scheme.onSurfaceVariant
+                            },
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )

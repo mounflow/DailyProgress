@@ -2,6 +2,7 @@ package com.dailyprogress.app.ui
 
 import android.graphics.Color
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.onNodeWithText
@@ -96,6 +97,18 @@ class AppShellTest {
         compose.onNodeWithContentDescription("返回").performClick()
         compose.onNodeWithTag("page-settings").assertIsDisplayed()
         compose.onNodeWithTag("tab-today").assertDoesNotExist()
+    }
+
+    @Test fun `settings leads to ai services and back`() {
+        compose.onNodeWithContentDescription("设置").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("settings-ai").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("settings-ai").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("page-ai-settings").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("AI 服务").assertIsDisplayed()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("还没有配置 AI 服务").fetchSemanticsNodes().isNotEmpty() }   // 读完才说话
+        compose.onNodeWithTag("ai-keyword-toggle").assertIsOn()
+        compose.onNodeWithContentDescription("返回").performClick()
+        compose.onNodeWithTag("page-settings").assertIsDisplayed()
     }
 
     @Test fun `the settings icon opens the settings page without the tabs`() {
