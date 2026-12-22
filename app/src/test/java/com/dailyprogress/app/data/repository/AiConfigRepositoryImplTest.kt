@@ -137,6 +137,16 @@ class AiConfigRepositoryImplTest {
         assertEquals("sk-test-new", restored.requestConfig()!!.apiKey)
     }
 
+    @Test fun `the stored key can be read again for a connection test`() = runBlocking {
+        assertEquals(null, repo.storedKey(1))
+        val id = repo.saveProvider(provider("甲"), "sk-test-1")
+        assertEquals("sk-test-1", repo.storedKey(id))
+        // 换一把密钥以后读不出来了（换机恢复），不抛错
+        assertEquals(null, open(keyB).storedKey(id))
+        open(keyB).saveProvider(provider("甲", id = id), "sk-test-new")
+        assertEquals("sk-test-new", open(keyB).storedKey(id))
+    }
+
     @Test fun `removing the model in use falls back to the provider's default model`() = runBlocking {
         val id = repo.saveProvider(provider("甲", listOf("m1", "m2", "m3")), "sk-test-1")
         repo.selectModel(id, "m3")

@@ -40,6 +40,9 @@ class FakeAiService : AiService {
     var pingError: AiException? = null
     var pingTime: Duration = Duration.ofMillis(120)
 
+    /** 设了以后“测试连接”走这里（想让它一直等着的时候用） */
+    var pingOverride: (suspend () -> Duration)? = null
+
     /** 正在等着的请求数 */
     val hanging = MutableStateFlow(0)
 
@@ -88,6 +91,7 @@ class FakeAiService : AiService {
 
     override suspend fun ping(config: ProviderConfig): Duration {
         calls += AiRequest(AiMode.COACH, "Reply with OK.") to config
+        pingOverride?.let { return it() }
         pingError?.let { throw it }
         return pingTime
     }

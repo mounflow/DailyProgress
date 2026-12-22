@@ -72,6 +72,10 @@ class AiConfigRepositoryImpl(
         ProviderConfig(provider.baseUrl, key, model)
     }
 
+    override suspend fun storedKey(providerId: Long): String? = withContext(computeDispatcher) {
+        dao.provider(providerId)?.let(::plainKey)
+    }
+
     override suspend fun saveProvider(provider: AiProvider, apiKey: String?): Long = withContext(computeDispatcher) {
         val name = provider.name.trim()
         val baseUrl = provider.baseUrl.trim()

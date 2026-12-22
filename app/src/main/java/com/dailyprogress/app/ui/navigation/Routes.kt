@@ -18,6 +18,7 @@ object Routes {
     const val SETTINGS = "settings"
     const val SETTINGS_DATA = "settings/data"              // 数据：导出、导入、回收站
     const val SETTINGS_AI = "settings/ai"                  // AI 服务：当前模型、服务商、关键词开关
+    const val AI_PROVIDER = "settings/ai/provider?id={id}" // 编辑服务商；id 缺省 -1 表示新增
     const val SETTINGS_ABOUT = "settings/about"
 
     fun planDetail(planId: Long): String = "plans/detail/$planId"
@@ -27,4 +28,5 @@ object Routes {
     fun entryDetail(entryId: Long): String = "workspace/entry/$entryId"
     fun entryRelated(entryId: Long): String = "workspace/related/$entryId"
     fun artifactDetail(artifactId: Long): String = "workspace/artifact/$artifactId"
+    fun aiProvider(id: Long? = null): String = "settings/ai/provider?id=${id ?: -1}"
 }

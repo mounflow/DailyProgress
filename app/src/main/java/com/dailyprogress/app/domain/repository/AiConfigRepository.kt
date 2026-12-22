@@ -26,4 +26,7 @@ interface AiConfigRepository : AiAvailability {
 
     /** 这一次请求用的明文配置。没有当前服务商、没有模型、密钥解不开，都是 null */
     suspend fun requestConfig(): ProviderConfig?
+
+    /** 这一家存着的密钥（明文），给“测试连接”用。没有这一家、没有密钥、密钥解不开，都是 null */
+    suspend fun storedKey(providerId: Long): String?
 }

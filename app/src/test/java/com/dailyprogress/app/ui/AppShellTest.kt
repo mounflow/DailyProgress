@@ -2,6 +2,7 @@ package com.dailyprogress.app.ui
 
 import android.graphics.Color
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
@@ -109,6 +110,19 @@ class AppShellTest {
         compose.onNodeWithTag("ai-keyword-toggle").assertIsOn()
         compose.onNodeWithContentDescription("返回").performClick()
         compose.onNodeWithTag("page-settings").assertIsDisplayed()
+    }
+
+    @Test fun `the ai services page leads to a new provider form and back`() {
+        compose.onNodeWithContentDescription("设置").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("settings-ai").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("settings-ai").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("ai-add-provider").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("ai-add-provider").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("page-provider-editor").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("编辑服务商").assertIsDisplayed()
+        compose.onNodeWithTag("provider-save").assertIsNotEnabled()
+        compose.onNodeWithContentDescription("返回").performClick()
+        compose.onNodeWithTag("page-ai-settings").assertIsDisplayed()
     }
 
     @Test fun `the settings icon opens the settings page without the tabs`() {

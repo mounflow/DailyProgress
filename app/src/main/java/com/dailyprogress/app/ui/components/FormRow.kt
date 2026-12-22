@@ -21,6 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.dailyprogress.app.ui.theme.Dimens
 import com.dailyprogress.app.ui.theme.appColors
@@ -63,6 +64,7 @@ fun FormTextField(
     suffix: String = "",
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     error: Boolean = false,
+    visualTransformation: VisualTransformation = VisualTransformation.None,
 ) {
     val scheme = MaterialTheme.colorScheme
     val app = MaterialTheme.appColors
@@ -79,6 +81,7 @@ fun FormTextField(
             .then(if (error) Modifier.border(1.dp, scheme.error, shape) else Modifier),
         textStyle = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.W500, color = scheme.onSurface),
         keyboardOptions = keyboardOptions,
+        visualTransformation = visualTransformation,
         decorationBox = { innerTextField ->
             Row(Modifier.fillMaxWidth().fillMaxHeight().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {

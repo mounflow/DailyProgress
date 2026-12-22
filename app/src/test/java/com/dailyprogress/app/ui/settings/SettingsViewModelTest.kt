@@ -46,6 +46,7 @@ class SettingsViewModelTest {
         override suspend fun deleteProvider(id: Long) { providers.value -= providers.value.filter { it.id == id } }
         override suspend fun selectModel(providerId: Long, model: String) { current.value = CurrentModel(providerId, model) }
         override suspend fun requestConfig(): ProviderConfig? = null
+        override suspend fun storedKey(providerId: Long): String? = null
     }
 
     @Test fun `the ai row names the current model`() = runTest(main.dispatcher) {

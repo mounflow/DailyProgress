@@ -60,6 +60,7 @@ import com.dailyprogress.app.ui.today.TodayViewModel
 import com.dailyprogress.app.ui.workspace.EntryDetailViewModel
 import com.dailyprogress.app.ui.settings.AiSettingsViewModel
 import com.dailyprogress.app.ui.settings.DataViewModel
+import com.dailyprogress.app.ui.settings.ProviderEditorViewModel
 import com.dailyprogress.app.ui.settings.SettingsViewModel
 import com.dailyprogress.app.ui.settings.TrashViewModel
 import com.dailyprogress.app.ui.workspace.EntryEditorViewModel
@@ -128,6 +129,7 @@ class AppContainer(
     fun dataViewModel(): DataViewModel = DataViewModel(backupUseCases, exportWorkspace)
     fun settingsViewModel(): SettingsViewModel = SettingsViewModel(aiConfigRepository)
     fun aiSettingsViewModel(): AiSettingsViewModel = AiSettingsViewModel(aiConfigRepository)
+    fun providerEditorViewModel(providerId: Long?): ProviderEditorViewModel = ProviderEditorViewModel(providerId, aiConfigRepository, testConnection, clock)
     fun artifactViewModel(artifactId: Long): ArtifactViewModel = ArtifactViewModel(artifactId, observeArtifactDetail, artifactRepository, clock)
 
     // AI（计划三）：附带资料从哪来、怎么开一个对话、怎么发和存、几个一次性的请求

@@ -7,6 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.VisualTransformation
 
 /**
  * 输入框，内容归外面管（view model 里是一个 String）：按 String 传值的 BasicTextField。默认单行；正文这类要多行写的传 singleLine = false。
@@ -25,6 +26,7 @@ internal fun ControlledTextField(
     singleLine: Boolean = true,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     decorationBox: (@Composable (innerTextField: @Composable () -> Unit) -> Unit)? = null,
+    visualTransformation: VisualTransformation = VisualTransformation.None,
 ) {
     BasicTextField(
         value = value,
@@ -33,6 +35,7 @@ internal fun ControlledTextField(
         singleLine = singleLine,
         textStyle = textStyle,
         keyboardOptions = keyboardOptions,
+        visualTransformation = visualTransformation,
         cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
         decorationBox = decorationBox ?: { innerTextField -> innerTextField() },
     )

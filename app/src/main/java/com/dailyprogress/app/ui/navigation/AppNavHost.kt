@@ -49,6 +49,8 @@ import com.dailyprogress.app.ui.settings.DataScreen
 import com.dailyprogress.app.ui.settings.AiSettingsScreen
 import com.dailyprogress.app.ui.settings.AiSettingsViewModel
 import com.dailyprogress.app.ui.settings.DataViewModel
+import com.dailyprogress.app.ui.settings.ProviderEditorScreen
+import com.dailyprogress.app.ui.settings.ProviderEditorViewModel
 import com.dailyprogress.app.ui.settings.SettingsViewModel
 import com.dailyprogress.app.ui.settings.SettingsScreen
 import com.dailyprogress.app.ui.settings.TrashScreen
@@ -230,8 +232,14 @@ fun AppNavHost(navController: NavHostController, container: AppContainer, modifi
             AiSettingsScreen(
                 viewModel = vm,
                 onBack = { navController.popBackStack() },
-                onOpenProvider = { /* 计划（三）任务 9 接编辑服务商 */ },
+                onOpenProvider = { navController.navigate(Routes.aiProvider(it)) { launchSingleTop = true } },
             )
+        }
+        composable(Routes.AI_PROVIDER, arguments = listOf(navArgument("id") { type = NavType.IntType; defaultValue = -1 })) { entry ->
+            // 缺省的 -1 是新增
+            val id = entry.arguments?.getInt("id")?.takeIf { it >= 0 }?.toLong()
+            val vm: ProviderEditorViewModel = viewModel(factory = viewModelFactory { initializer { container.providerEditorViewModel(id) } })
+            ProviderEditorScreen(vm, onBack = { navController.popBackStack() }, onDone = { navController.popBackStack() })
         }
         composable(Routes.SETTINGS_DATA) {
             val vm: DataViewModel = viewModel(factory = viewModelFactory { initializer { container.dataViewModel() } })
