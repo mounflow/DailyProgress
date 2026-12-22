@@ -2,12 +2,19 @@ package com.dailyprogress.app.ui
 
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
+import com.dailyprogress.app.domain.model.PlanInput
+import com.dailyprogress.app.domain.model.ScheduleType
+import com.dailyprogress.app.domain.model.ValueType
+import java.time.LocalDate
 import androidx.compose.ui.test.performClick
 import com.dailyprogress.app.di.AppContainer
 import com.dailyprogress.app.domain.model.WorkspaceEntry
@@ -131,5 +138,56 @@ class AiShellTest {
         waitTag("related-configure-ai")
         compose.onNodeWithTag("related-configure-ai").performClick()
         waitTag("page-ai-settings")
+    }
+
+    @Test fun `today leads to the coach`() {
+        runBlocking { start() }
+        show()
+        waitTag("today-coach")
+        compose.onNodeWithTag("today-coach").performScrollTo().performClick()
+        waitTag("page-chat")
+        compose.onNodeWithTag("chat-title").assertTextEquals("教练")
+    }
+
+    @Test fun `a daily review starts by itself`() {
+        runBlocking {
+            start()
+            container.planRepository.create(
+                PlanInput("背单词", ScheduleType.DAILY, valueType = ValueType.COUNT, unit = "个", targetValue = 50.0),
+                LocalDate.now(clock),
+            )
+        }
+        ai.text("今天做得不错。")
+        show()
+        waitTag("today-review")
+        compose.onNodeWithTag("today-review").performScrollTo().performClick()
+        waitTag("page-chat")
+        compose.onNodeWithTag("chat-title").assertTextEquals("12月22日 复盘")
+        waitText("请根据今天的执行情况生成每日复盘。")
+        waitText("今天做得不错。")
+    }
+
+    @Test fun `the plan editor leads to the assistant and back with the plan filled`() {
+        runBlocking { start() }
+        ai.text("""{"title":"背单词","scheduleType":"DAILY","valueType":"COUNT","unit":"个","targetValue":20,"rationale":"从小处开始"}""")
+        show()
+        compose.onNodeWithTag("tab-plans").performClick()
+        waitTag("plan-new")
+        compose.onNodeWithTag("plan-new").performClick()
+        waitTag("plan-editor-assist")
+        compose.onNodeWithTag("plan-editor-assist").performScrollTo().performClick()
+        waitTag("assist-input")
+        compose.onNodeWithTag("assist-input").performTextInput("想养成背单词的习惯")
+        compose.onNodeWithTag("assist-send").performClick()
+        waitTag("assist-use")
+        compose.onNodeWithTag("assist-rationale").assertTextEquals("理由：从小处开始")
+        compose.onNodeWithTag("assist-use").performScrollTo().performClick()
+        waitTag("page-plan-editor")
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithTag("editor-title").fetchSemanticsNodes().isNotEmpty() &&
+                runCatching { compose.onNodeWithTag("editor-title").assertTextEquals("背单词") }.isSuccess
+        }
+        compose.onNodeWithTag("editor-target").performScrollTo().assertTextContains("20")
+        compose.onNodeWithTag("assist-advice").assertDoesNotExist()
     }
 }

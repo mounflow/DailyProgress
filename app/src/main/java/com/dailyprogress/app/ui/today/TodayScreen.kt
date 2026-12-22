@@ -45,6 +45,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
@@ -59,6 +60,7 @@ import com.dailyprogress.app.domain.stats.ItemKind
 import com.dailyprogress.app.domain.stats.ItemState
 import com.dailyprogress.app.domain.stats.StageGoal
 import com.dailyprogress.app.ui.components.AppCard
+import com.dailyprogress.app.ui.components.AppIcons
 import com.dailyprogress.app.ui.components.EmptyState
 import com.dailyprogress.app.ui.components.ListRow
 import com.dailyprogress.app.ui.components.PillButton
@@ -98,10 +100,21 @@ data class TodayActions(
     val onDeleteTask: (TodayItem) -> Unit = {},
     val onUndoDelete: () -> Unit = {},
     val onClearUndo: () -> Unit = {},
+    val onDailyReview: () -> Unit = {},        // 今日复盘：这一天应做是 0 时只是写一行提示，不去复盘
+    val onAskCoach: () -> Unit = {},
+    val onConfigureAi: () -> Unit = {},
 )
 
 @Composable
-fun TodayScreen(viewModel: TodayViewModel, onOpenSettings: () -> Unit, onNewPlan: () -> Unit, onOpenGoal: (Long) -> Unit) {
+fun TodayScreen(
+    viewModel: TodayViewModel,
+    onOpenSettings: () -> Unit,
+    onNewPlan: () -> Unit,
+    onOpenGoal: (Long) -> Unit,
+    onDailyReview: (LocalDate) -> Unit,
+    onAskCoach: () -> Unit,
+    onConfigureAi: () -> Unit,
+) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     LifecycleResumeEffect(Unit) {
         viewModel.refreshToday()
@@ -133,6 +146,9 @@ fun TodayScreen(viewModel: TodayViewModel, onOpenSettings: () -> Unit, onNewPlan
             onDeleteTask = viewModel::deleteTask,
             onUndoDelete = viewModel::undoDelete,
             onClearUndo = viewModel::clearUndo,
+            onDailyReview = { viewModel.reviewToday()?.let(onDailyReview) },
+            onAskCoach = onAskCoach,
+            onConfigureAi = onConfigureAi,
         ),
     )
 }
@@ -250,6 +266,57 @@ private fun TodayList(state: TodayUiState, actions: TodayActions, withGoals: Boo
                         WeeklyGoalRow(goal, state.isFuture, actions.onWeeklyClick)
                     }
                 }
+            }
+        }
+        if (state.isToday) TodayAi(state, actions)
+    }
+}
+
+/** 今日页的 AI 入口（只在看今天时）：配置了 AI 是一排两张卡片“今日复盘”“问教练”，没配置是一张“配置 AI”；应做是 0 时复盘那张淡到四成 */
+@Composable
+private fun TodayAi(state: TodayUiState, actions: TodayActions) {
+    Column {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Dimens.cardGap)) {
+            if (state.aiConfigured) {
+                AiEntryCard(
+                    "今日复盘", "基于今天的完成情况", AppIcons.Sparkle, "today-review",
+                    onClick = actions.onDailyReview, dimmed = state.due == 0, modifier = Modifier.weight(1f),
+                )
+                AiEntryCard(
+                    "问教练", "不带数据，随时提问", AppIcons.Chat, "today-coach",
+                    onClick = actions.onAskCoach, modifier = Modifier.weight(1f),
+                )
+            } else {
+                AiEntryCard(
+                    "配置 AI", "还没有配置 AI 服务", AppIcons.Sparkle, "today-configure-ai",
+                    onClick = actions.onConfigureAi, modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        }
+        state.aiNotice?.let {
+            Text(
+                it, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 8.dp).testTag("today-ai-notice"),
+            )
+        }
+    }
+}
+
+/** 一张 AI 入口卡片：左边图标，右边两行字。dimmed 时整张淡到四成（照样能点，点了由视图模型说为什么不行） */
+@Composable
+private fun AiEntryCard(title: String, subtitle: String, icon: ImageVector, tag: String, onClick: () -> Unit, modifier: Modifier = Modifier, dimmed: Boolean = false) {
+    val scheme = MaterialTheme.colorScheme
+    AppCard(
+        modifier.fillMaxWidth().alpha(if (dimmed) 0.4f else 1f).clip(RoundedCornerShape(Dimens.cardRadius)).clickable(onClick = onClick).testTag(tag),
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, contentDescription = null, tint = scheme.primary, modifier = Modifier.size(22.dp))
+            Spacer(Modifier.width(8.dp))
+            Column(Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.titleSmall, color = scheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Spacer(Modifier.height(2.dp))
+                Text(subtitle, style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
     }

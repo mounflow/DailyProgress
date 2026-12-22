@@ -30,6 +30,7 @@ internal fun ControlledTextField(
     keyboardActions: KeyboardActions = KeyboardActions.Default,
     decorationBox: (@Composable (innerTextField: @Composable () -> Unit) -> Unit)? = null,
     visualTransformation: VisualTransformation = VisualTransformation.None,
+    enabled: Boolean = true,
 ) {
     BasicTextField(
         value = value,
@@ -40,6 +41,7 @@ internal fun ControlledTextField(
         keyboardOptions = keyboardOptions,
         keyboardActions = keyboardActions,
         visualTransformation = visualTransformation,
+        enabled = enabled,
         cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
         decorationBox = decorationBox ?: { innerTextField -> innerTextField() },
     )

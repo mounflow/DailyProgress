@@ -1,6 +1,7 @@
 package com.dailyprogress.app.ui.plans
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Spacer
@@ -18,11 +19,13 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.dailyprogress.app.ui.theme.appColors
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dailyprogress.app.domain.model.ScheduleType
 import com.dailyprogress.app.domain.model.ValueType
@@ -37,6 +40,7 @@ import com.dailyprogress.app.ui.components.PillButton
 import com.dailyprogress.app.ui.components.PillKind
 import com.dailyprogress.app.ui.components.SegmentOption
 import com.dailyprogress.app.ui.components.SegmentedControl
+import com.dailyprogress.app.ui.components.TextAction
 import com.dailyprogress.app.ui.components.WeekdayChips
 import com.dailyprogress.app.ui.theme.Dimens
 import java.time.DayOfWeek
@@ -54,11 +58,17 @@ data class PlanEditorActions(
     val onEndDateChange: (LocalDate?) -> Unit = {},
     val onTotalTargetChange: (String) -> Unit = {},
     val onSave: () -> Unit = {},
+    val onAssist: () -> Unit = {},            // 新建计划底部的“AI 帮我制定”
 )
 
 @Composable
-fun PlanEditorScreen(viewModel: PlanEditorViewModel, onDone: () -> Unit) {
+fun PlanEditorScreen(viewModel: PlanEditorViewModel, onDone: () -> Unit, onAssist: () -> Unit = {}) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    // 从“AI 帮我制定”回来时，交接的地方有建议就填进表单（编辑已有计划时没有）
+    LifecycleResumeEffect(Unit) {
+        viewModel.takeSuggestion()
+        onPauseOrDispose { }
+    }
     LaunchedEffect(state.saved, state.notFound) {
         if (state.saved || state.notFound) onDone()
     }
@@ -76,6 +86,7 @@ fun PlanEditorScreen(viewModel: PlanEditorViewModel, onDone: () -> Unit) {
             onEndDateChange = viewModel::onEndDateChange,
             onTotalTargetChange = viewModel::onTotalTargetChange,
             onSave = viewModel::save,
+            onAssist = onAssist,
         ),
     )
 }
@@ -204,6 +215,12 @@ fun PlanEditorContent(state: PlanEditorUiState, actions: PlanEditorActions) {
                 }
                 Spacer(Modifier.height(14.dp))
                 PillButton("保存", actions.onSave, Modifier.fillMaxWidth().testTag("editor-save"), PillKind.SOLID)
+                if (state.isNew) {
+                    Spacer(Modifier.height(4.dp))
+                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        TextAction("AI 帮我制定", actions.onAssist, Modifier.testTag("plan-editor-assist"))
+                    }
+                }
             }
         }
     }

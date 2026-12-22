@@ -6,6 +6,8 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasText
@@ -390,5 +392,64 @@ class TodayScreenTest {
         val after = compose.onNodeWithTag("stage-goal-row").getBoundsInRoot()
         assertTrue("目标行跟着清单滚动了", Math.abs((before.top - after.top).value) < 0.5f)
         compose.onNodeWithText("2350 / 10000 个").assertIsDisplayed()
+    }
+
+    @Test fun `today shows review and coach under the list`() {
+        var review = 0
+        var coach = 0
+        val s = state(listOf(item("背单词", ItemState.MISSED))).copy(due = 1, aiConfigured = true)
+        compose.setContent { DailyProgressTheme { TodayContent(s, TodayActions(onDailyReview = { review++ }, onAskCoach = { coach++ })) } }
+        val list = compose.onNodeWithTag("item-plan-1").getBoundsInRoot()
+        val r = compose.onNodeWithTag("today-review").assertIsDisplayed()
+        val c = compose.onNodeWithTag("today-coach").assertIsDisplayed()
+        val rb = r.getBoundsInRoot()
+        val cb = c.getBoundsInRoot()
+        assertTrue("在清单下面", rb.top >= list.bottom && cb.top >= list.bottom)
+        assertEquals(rb.top.value, cb.top.value, 0.5f)
+        assertTrue("两张并排，中间留空", cb.left > rb.right)
+        compose.onNodeWithText("今日复盘").assertIsDisplayed()
+        compose.onNodeWithText("基于今天的完成情况").assertIsDisplayed()
+        compose.onNodeWithText("问教练").assertIsDisplayed()
+        compose.onNodeWithText("不带数据，随时提问").assertIsDisplayed()
+        r.performClick()
+        c.performClick()
+        assertEquals(1, review)
+        assertEquals(1, coach)
+        compose.onNodeWithTag("today-configure-ai").assertDoesNotExist()
+        compose.onNodeWithTag("today-ai-notice").assertDoesNotExist()
+    }
+
+    @Test fun `other days do not show the ai cards`() {
+        val other = state(listOf(item("背单词", ItemState.MISSED)))
+            .copy(isToday = false, dayTitle = "12月18日 周五", aiConfigured = true, aiNotice = "还没有应做项")
+        compose.setContent { DailyProgressTheme { TodayContent(other, TodayActions()) } }
+        compose.onNodeWithTag("today-review").assertDoesNotExist()
+        compose.onNodeWithTag("today-coach").assertDoesNotExist()
+        compose.onNodeWithTag("today-ai-notice").assertDoesNotExist()
+    }
+
+    @Test fun `without ai one card configures`() {
+        var configure = 0
+        compose.setContent { DailyProgressTheme { TodayContent(state(listOf(item("背单词", ItemState.MISSED))), TodayActions(onConfigureAi = { configure++ })) } }
+        compose.onNodeWithTag("today-review").assertDoesNotExist()
+        compose.onNodeWithTag("today-coach").assertDoesNotExist()
+        compose.onNodeWithTag("today-configure-ai").assertIsDisplayed().performClick()
+        assertEquals(1, configure)
+        compose.onNodeWithText("配置 AI").assertIsDisplayed()
+    }
+
+    @Test fun `review without due items explains why`() {
+        var review = 0
+        val s = state(listOf(item("背单词", ItemState.MISSED))).copy(due = 0, aiConfigured = true, aiNotice = "还没有应做项")
+        compose.setContent { DailyProgressTheme { TodayContent(s, TodayActions(onDailyReview = { review++ })) } }
+        val r = compose.onNodeWithTag("today-review")
+        val c = compose.onNodeWithTag("today-coach")
+        // 复盘那张淡到四成（整张 40% 不透明：卡片底往页面底色上靠），问教练那张原样
+        assertColour(lerp(LightColors.background, LightAppColors.card, 0.4f), compose.px(r, dx = 0.dp, dy = (-24).dp), "淡下去的复盘卡片")
+        assertColour(LightAppColors.card, compose.px(c, dx = 0.dp, dy = (-24).dp), "问教练卡片")
+        // 淡了也照样能点：点了由视图模型决定写提示
+        r.performClick()
+        assertEquals(1, review)
+        compose.onNodeWithTag("today-ai-notice").assertIsDisplayed().assertTextEquals("还没有应做项")
     }
 }

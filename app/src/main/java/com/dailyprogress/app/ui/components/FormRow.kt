@@ -19,6 +19,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.VisualTransformation
@@ -52,7 +53,7 @@ fun FormRow(
 
 /**
  * 表单的输入框：高 48dp、圆角 listRowRadius、track 色的底；内容是 bodyMedium、竖直居中；suffix（单位）跟在内容后面靠右。
- * error 时加一圈 1dp 的 error 描边。value 空时显示 placeholder（弱文字）。
+ * error 时加一圈 1dp 的 error 描边。value 空时显示 placeholder（弱文字）。enabled = false 时不能点、不能输入，整个框淡到四成。
  * 调用方给的 modifier（testTag）就在输入框这个节点上：它量出来是整个 48dp 的框，也能直接往里输入。
  */
 @Composable
@@ -65,6 +66,7 @@ fun FormTextField(
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     error: Boolean = false,
     visualTransformation: VisualTransformation = VisualTransformation.None,
+    enabled: Boolean = true,
 ) {
     val scheme = MaterialTheme.colorScheme
     val app = MaterialTheme.appColors
@@ -78,10 +80,12 @@ fun FormTextField(
             .height(48.dp)
             .clip(shape)
             .background(app.track)
-            .then(if (error) Modifier.border(1.dp, scheme.error, shape) else Modifier),
+            .then(if (error) Modifier.border(1.dp, scheme.error, shape) else Modifier)
+            .then(if (enabled) Modifier else Modifier.alpha(0.4f)),
         textStyle = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.W500, color = scheme.onSurface),
         keyboardOptions = keyboardOptions,
         visualTransformation = visualTransformation,
+        enabled = enabled,
         decorationBox = { innerTextField ->
             Row(Modifier.fillMaxWidth().fillMaxHeight().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {

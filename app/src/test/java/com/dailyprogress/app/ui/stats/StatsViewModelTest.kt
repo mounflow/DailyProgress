@@ -9,6 +9,9 @@ import com.dailyprogress.app.testutil.MainDispatcherRule
 import com.dailyprogress.app.testutil.MutableClock
 import com.dailyprogress.app.testutil.createTestContainer
 import com.dailyprogress.app.testutil.Fixtures.d
+import com.dailyprogress.app.testutil.createAiContainer
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -119,5 +122,37 @@ class StatsViewModelTest {
     @Test fun `with no plans or tasks the state says there is nothing to show`() = runTest(main.dispatcher) {
         val vm = container.statsViewModel(); advanceUntilIdle()
         assertTrue(vm.uiState.value.data!!.isEmpty)
+    }
+
+    @Test fun `ai configured is part of stats`() = runTest(main.dispatcher) {
+        val plain = container.statsViewModel(); advanceUntilIdle()
+        assertFalse(plain.uiState.value.aiConfigured)
+        assertNull(plain.uiState.value.aiNotice)
+        container.close()
+        container = createAiContainer(clock)
+        val vm = container.statsViewModel(); advanceUntilIdle()
+        assertTrue(vm.uiState.value.aiConfigured)
+        assertNull(vm.uiState.value.aiNotice)
+    }
+
+    @Test fun `a week without due items explains why and clears itself`() = runTest(main.dispatcher) {
+        val vm = container.statsViewModel(); advanceUntilIdle()
+        vm.selectTab(StatsTab.WEEK); advanceUntilIdle()
+        // 没有计划：这一周应做是 0
+        assertNull(vm.weeklyReview())
+        runCurrent()
+        assertEquals("还没有应做项", vm.uiState.value.aiNotice)
+        advanceTimeBy(2_999)
+        runCurrent()
+        assertEquals("还没到三秒", "还没有应做项", vm.uiState.value.aiNotice)
+        advanceTimeBy(1)
+        advanceUntilIdle()
+        assertNull("三秒后收起", vm.uiState.value.aiNotice)
+        // 有计划了：去复盘，返回这一周的周一
+        countPlanDoneToday()
+        advanceUntilIdle()
+        assertEquals(d("2026-12-14"), vm.weeklyReview())
+        advanceUntilIdle()
+        assertNull(vm.uiState.value.aiNotice)
     }
 }

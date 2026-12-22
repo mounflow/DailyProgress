@@ -1,5 +1,7 @@
 package com.dailyprogress.app.ui.stats
 
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.unit.dp
@@ -161,5 +163,59 @@ class StatsPeriodScreenTest {
         assertColour(LightColors.onSurface, textColorOf(compose.onNodeWithText("回到本周", useUnmergedTree = true)), "回到本周的字")
         val page = compose.onNodeWithTag("page-stats").getBoundsInRoot()
         assertTrue("没有居中", abs((pill.getBoundsInRoot().midX - page.midX).value) < 1f)
+    }
+
+    @Test fun `the week view offers a review`() {
+        var reviewed: LocalDate? = null
+        val s = data(period(due = 9, done = 5))
+        compose.setContent {
+            DailyProgressTheme { StatsContent(uiState(StatsTab.WEEK, s).copy(aiConfigured = true), StatsActions(onWeeklyReview = { reviewed = it })) }
+        }
+        compose.onNodeWithTag("stats-configure-ai").assertDoesNotExist()
+        compose.onNodeWithTag("stats-ai-notice").assertDoesNotExist()
+        val pill = compose.onNodeWithTag("stats-week-review").assertIsDisplayed().assertTextEquals("周复盘")
+        // 在概览下面、完成情况上面
+        assertTrue(compose.onNodeWithText("5/9 · 56%").getBoundsInRoot().bottom < pill.getBoundsInRoot().top)
+        assertTrue(pill.getBoundsInRoot().bottom < compose.onNodeWithText("完成情况").getBoundsInRoot().top)
+        // 实心绿
+        assertColour(LightColors.primary, compose.px(pill, dx = (-60).dp, dy = (-8).dp), "周复盘的底")
+        pill.performClick()
+        compose.runOnIdle { assertEquals(d("2026-12-14"), reviewed) }
+    }
+
+    @Test fun `a week without due items cannot be reviewed`() {
+        var reviewed: LocalDate? = null
+        val s = data(period(due = 0, done = 0))
+        compose.setContent {
+            DailyProgressTheme {
+                StatsContent(
+                    uiState(StatsTab.WEEK, s).copy(aiConfigured = true, aiNotice = "还没有应做项"),
+                    StatsActions(onWeeklyReview = { reviewed = it }),
+                )
+            }
+        }
+        val pill = compose.onNodeWithTag("stats-week-review").assertIsDisplayed().assertTextEquals("周复盘")
+        // 那一周应做是 0：胶囊淡到四成
+        assertColour(lerp(LightColors.background, LightColors.primary, 0.4f), compose.px(pill, dx = (-60).dp, dy = (-8).dp), "淡下去的周复盘")
+        // 淡了也照样能点：点了由视图模型写提示
+        pill.performClick()
+        compose.runOnIdle { assertEquals(d("2026-12-14"), reviewed) }
+        compose.onNodeWithTag("stats-ai-notice").assertIsDisplayed().assertTextEquals("还没有应做项")
+    }
+
+    @Test fun `without ai the pill configures`() {
+        var configure = 0
+        val s = data(period(due = 9, done = 5))
+        compose.setContent { DailyProgressTheme { StatsContent(uiState(StatsTab.WEEK, s), StatsActions(onConfigureAi = { configure++ })) } }
+        compose.onNodeWithTag("stats-week-review").assertDoesNotExist()
+        compose.onNodeWithTag("stats-configure-ai").assertIsDisplayed().assertTextEquals("配置 AI").performClick()
+        assertEquals(1, configure)
+    }
+
+    @Test fun `the month view has no ai pill`() {
+        val s = data(period(due = 9, done = 5))
+        compose.setContent { DailyProgressTheme { StatsContent(uiState(StatsTab.MONTH, s).copy(aiConfigured = true), StatsActions()) } }
+        compose.onNodeWithTag("stats-week-review").assertDoesNotExist()
+        compose.onNodeWithTag("stats-configure-ai").assertDoesNotExist()
     }
 }

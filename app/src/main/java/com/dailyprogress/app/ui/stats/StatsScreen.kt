@@ -25,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -61,6 +62,8 @@ data class StatsActions(
     val onOpenPlan: (Long) -> Unit = {},
     val onNewPlan: () -> Unit = {},
     val onOpenSettings: () -> Unit = {},
+    val onWeeklyReview: (LocalDate) -> Unit = {},    // 周视图的“周复盘”：参数是这一周的周一
+    val onConfigureAi: () -> Unit = {},
 )
 
 @Composable
@@ -69,6 +72,8 @@ fun StatsScreen(
     onOpenPlan: (Long) -> Unit,
     onNewPlan: () -> Unit,
     onOpenSettings: () -> Unit,
+    onWeeklyReview: (LocalDate) -> Unit,
+    onConfigureAi: () -> Unit,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     LifecycleResumeEffect(Unit) {
@@ -86,6 +91,8 @@ fun StatsScreen(
             onOpenPlan = onOpenPlan,
             onNewPlan = onNewPlan,
             onOpenSettings = onOpenSettings,
+            onWeeklyReview = { viewModel.weeklyReview()?.let(onWeeklyReview) },
+            onConfigureAi = onConfigureAi,
         ),
     )
 }
@@ -109,8 +116,8 @@ fun StatsContent(state: StatsUiState, actions: StatsActions) {
             } else {
                 when (state.tab) {
                     StatsTab.DAY -> DayView(data.day, state.today, state.anchor, actions)
-                    StatsTab.WEEK -> PeriodView(TrendUnit.WEEK, data.week, state.today, state.anchor, actions)
-                    StatsTab.MONTH -> PeriodView(TrendUnit.MONTH, data.month, state.today, state.anchor, actions)
+                    StatsTab.WEEK -> PeriodView(TrendUnit.WEEK, data.week, state.today, state.anchor, actions, state.aiConfigured, state.aiNotice)
+                    StatsTab.MONTH -> PeriodView(TrendUnit.MONTH, data.month, state.today, state.anchor, actions, state.aiConfigured, state.aiNotice)
                 }
             }
         }
@@ -166,7 +173,10 @@ private fun DayView(data: DayViewData, today: LocalDate, anchor: LocalDate, acti
 
 /** 周视图、月视图：概览、分项列表、趋势柱状图 */
 @Composable
-private fun PeriodView(unit: TrendUnit, view: PeriodViewData, today: LocalDate, anchor: LocalDate, actions: StatsActions) {
+private fun PeriodView(
+    unit: TrendUnit, view: PeriodViewData, today: LocalDate, anchor: LocalDate, actions: StatsActions,
+    aiConfigured: Boolean, aiNotice: String?,
+) {
     val isWeek = unit == TrendUnit.WEEK
     val title = if (isWeek) Formatting.rangeLabel(view.range) else Formatting.monthLabel(YearMonth.from(view.range.from))
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
@@ -185,6 +195,25 @@ private fun PeriodView(unit: TrendUnit, view: PeriodViewData, today: LocalDate, 
                     rate = Formatting.rate(view.stats.due, view.stats.done),
                     totals = view.stats.totals.takeIf { it.isNotEmpty() }?.let(::TotalsLine),
                 )
+            }
+        }
+        if (isWeek) {
+            // 周视图概览卡片下面的 AI 入口：配置了是“周复盘”（这一周应做是 0 时淡到四成，点了由视图模型说为什么不行），没配置是“配置 AI”
+            Column(Modifier.padding(horizontal = Dimens.pagePadding).fillMaxWidth().padding(top = BlockGap)) {
+                if (aiConfigured) {
+                    PillButton(
+                        "周复盘", { actions.onWeeklyReview(view.range.from) },
+                        Modifier.fillMaxWidth().alpha(if (view.stats.due > 0) 1f else 0.4f).testTag("stats-week-review"), PillKind.SOLID,
+                    )
+                } else {
+                    PillButton("配置 AI", actions.onConfigureAi, Modifier.fillMaxWidth().testTag("stats-configure-ai"), PillKind.SOLID)
+                }
+                if (aiNotice != null) {
+                    Text(
+                        aiNotice, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 8.dp).testTag("stats-ai-notice"),
+                    )
+                }
             }
         }
         if (view.stats.due > 0) {

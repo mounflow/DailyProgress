@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.dailyprogress.app.domain.model.PlanConfig
 import com.dailyprogress.app.domain.model.Task
 import com.dailyprogress.app.domain.model.ValueType
+import com.dailyprogress.app.domain.repository.AiAvailability
 import com.dailyprogress.app.domain.stats.DayItem
 import com.dailyprogress.app.domain.stats.Formatting
 import com.dailyprogress.app.domain.stats.ItemKind
@@ -19,11 +20,14 @@ import com.dailyprogress.app.domain.usecase.today.ObserveDay
 import com.dailyprogress.app.domain.usecase.today.RecordProgress
 import com.dailyprogress.app.ui.components.ValueSheetState
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -57,6 +61,8 @@ data class TodayUiState(
     val stageGoals: List<StageGoal> = emptyList(),   // 只在看今天时有内容；见 DayData.stageGoals
     val done: Int = 0,             // 当日清单的 done/due（和 summary 是同一对数），清单表头的进度环用
     val due: Int = 0,
+    val aiConfigured: Boolean = false,   // 配置了 AI 服务没有：配置了才有“今日复盘”“问教练”两张卡片
+    val aiNotice: String? = null,        // 应做是 0 时点了“今日复盘”：卡片下面那行“还没有应做项”
 )
 
 private data class Overlay(
@@ -65,17 +71,23 @@ private data class Overlay(
     val undo: Task? = null,
 )
 
+/** 今日页底部 AI 入口的状态：配置了没有、以及“还没有应做项”那行提示 */
+private data class AiState(val configured: Boolean = false, val notice: String? = null)
+
 @OptIn(ExperimentalCoroutinesApi::class)
 class TodayViewModel(
     observeDay: ObserveDay,
     private val recordProgress: RecordProgress,
     private val manageTasks: ManageTasks,
     private val clock: Clock,
+    availability: AiAvailability = AiAvailability { flowOf(false) },
 ) : ViewModel() {
     private val _today = MutableStateFlow(LocalDate.now(clock))
     private val _date = MutableStateFlow(_today.value)
     private val _data = MutableStateFlow<DayData?>(null)
     private val _overlay = MutableStateFlow(Overlay())
+    private val _ai = MutableStateFlow(AiState())
+    private var noticeJob: Job? = null
 
     init {
         viewModelScope.launch {
@@ -83,10 +95,13 @@ class TodayViewModel(
                 _today.flatMapLatest { today -> observeDay.day(date, today) }
             }.collect { _data.value = it }
         }
+        viewModelScope.launch {
+            availability.configured().collect { ready -> _ai.update { it.copy(configured = ready) } }
+        }
     }
 
-    val uiState: StateFlow<TodayUiState> = combine(_data, _date, _today, _overlay) { data, date, today, overlay ->
-        buildState(data, date, today, overlay)
+    val uiState: StateFlow<TodayUiState> = combine(_data, _date, _today, _overlay, _ai) { data, date, today, overlay, ai ->
+        buildState(data, date, today, overlay).copy(aiConfigured = ai.configured, aiNotice = ai.notice)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, buildState(null, _today.value, _today.value, Overlay()))
 
     /** 重读时钟；选中的是旧“今天”时跟到新“今天”，选的是别的日期则不动 */
@@ -224,6 +239,19 @@ class TodayViewModel(
 
     fun clearUndo() { _overlay.update { it.copy(undo = null) } }
 
+    /** 点“今日复盘”：这一天的应做是 0 就不去，在卡片下面写一行“还没有应做项”，三秒后收起；可以去的话返回要去复盘的那一天 */
+    fun reviewToday(): LocalDate? {
+        val state = uiState.value
+        if (state.due > 0) return state.today
+        noticeJob?.cancel()
+        _ai.update { it.copy(notice = NO_DUE_ITEMS) }
+        noticeJob = viewModelScope.launch {
+            delay(NOTICE_FOR)
+            _ai.update { it.copy(notice = null) }
+        }
+        return null
+    }
+
     private fun isFuture(): Boolean = _date.value.isAfter(_today.value)
 
     private fun configFor(planId: Long): PlanConfig? =
@@ -252,6 +280,11 @@ class TodayViewModel(
         val weekly = data.stats.weeklyGoals.map { it.toWeeklyItem() }
         val summary = if (items.isEmpty()) "" else "${data.stats.done}/${data.stats.due} 已完成"
         return base.copy(summary = summary, items = items, weeklyGoals = weekly, stageGoals = stageGoals, done = data.stats.done, due = data.stats.due)
+    }
+
+    companion object {
+        const val NOTICE_FOR = 3_000L
+        const val NO_DUE_ITEMS = "还没有应做项"
     }
 }
 

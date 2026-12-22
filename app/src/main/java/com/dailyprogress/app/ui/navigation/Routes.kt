@@ -7,6 +7,7 @@ object Routes {
     const val TODAY = "today"
     const val PLANS = "plans"
     const val PLAN_NEW = "plans/edit"
+    const val PLAN_ASSIST = "plans/assist"                // AI 帮我制定
     const val PLAN_EDIT = "plans/edit/{planId}"          // 参数 planId: Long
     const val PLAN_DETAIL = "plans/detail/{planId}"      // 参数 planId: Long
     const val PLAN_GOAL = "plans/goal/{planId}"          // 阶段目标页；参数 planId: Long

@@ -29,6 +29,7 @@ import com.dailyprogress.app.domain.repository.TaskRepository
 import com.dailyprogress.app.domain.repository.WorkspaceRepository
 import com.dailyprogress.app.domain.usecase.plan.ObservePlanDetail
 import com.dailyprogress.app.domain.usecase.plan.ObservePlanList
+import com.dailyprogress.app.domain.usecase.plan.PlanSuggestionSlot
 import com.dailyprogress.app.domain.usecase.plan.ObserveStageGoal
 import com.dailyprogress.app.domain.usecase.plan.PlanUseCases
 import com.dailyprogress.app.domain.usecase.stats.ObserveStats
@@ -51,6 +52,7 @@ import com.dailyprogress.app.domain.usecase.ai.StartConversation
 import com.dailyprogress.app.domain.usecase.ai.SuggestPlan
 import com.dailyprogress.app.domain.usecase.ai.TestConnection
 import com.dailyprogress.app.domain.usecase.workspace.TrashUseCases
+import com.dailyprogress.app.ui.plans.PlanAssistViewModel
 import com.dailyprogress.app.ui.plans.PlanDetailViewModel
 import com.dailyprogress.app.ui.plans.PlanEditorViewModel
 import com.dailyprogress.app.ui.plans.PlanListViewModel
@@ -111,11 +113,11 @@ class AppContainer(
     val observeWorkspace = ObserveWorkspace(workspaceRepository, artifactRepository, computeDispatcher)
     val observeEntryDetail = ObserveEntryDetail(workspaceRepository, artifactRepository, conversationRepository, computeDispatcher)
 
-    fun todayViewModel(): TodayViewModel = TodayViewModel(observeDay, recordProgress, manageTasks, clock)
+    fun todayViewModel(): TodayViewModel = TodayViewModel(observeDay, recordProgress, manageTasks, clock, aiConfigRepository)
     fun planListViewModel(): PlanListViewModel = PlanListViewModel(observePlanList, clock)
-    fun planEditorViewModel(planId: Long?): PlanEditorViewModel = PlanEditorViewModel(planId, planUseCases, clock)
+    fun planEditorViewModel(planId: Long?): PlanEditorViewModel = PlanEditorViewModel(planId, planUseCases, clock, planSuggestionSlot)
     fun planDetailViewModel(planId: Long): PlanDetailViewModel = PlanDetailViewModel(planId, observePlanDetail, planUseCases, recordProgress, clock)
-    fun statsViewModel(): StatsViewModel = StatsViewModel(observeStats, clock)
+    fun statsViewModel(): StatsViewModel = StatsViewModel(observeStats, clock, aiConfigRepository)
     fun stageGoalViewModel(planId: Long): StageGoalViewModel = StageGoalViewModel(planId, observeStageGoal, clock)
     fun entryEditorViewModel(entryId: Long?): EntryEditorViewModel = EntryEditorViewModel(entryId, workspaceRepository, settings, clock)
     fun workspaceViewModel(): WorkspaceViewModel = WorkspaceViewModel(observeWorkspace, clock)
@@ -148,6 +150,9 @@ class AppContainer(
     val extractKeywords = ExtractKeywords(aiConfigRepository, aiService)
     val relatedKeywords = RelatedKeywords(aiConfigRepository, extractKeywords)
     val suggestPlan = SuggestPlan(aiConfigRepository, aiService, clock)
+    /** “AI 帮我制定”交给新建计划页的那份建议：只在内存里，取一次就没了 */
+    val planSuggestionSlot = PlanSuggestionSlot()
+    fun planAssistViewModel(): PlanAssistViewModel = PlanAssistViewModel(aiConfigRepository, suggestPlan, planSuggestionSlot, clock)
     val testConnection = TestConnection(aiService)
 
     /** 应用一启动就要做、又不该挡着界面的事在这里跑。一个任务出错不带塌别的任务 */

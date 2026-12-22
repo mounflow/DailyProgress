@@ -7,6 +7,9 @@ import com.dailyprogress.app.testutil.MainDispatcherRule
 import com.dailyprogress.app.testutil.MutableClock
 import com.dailyprogress.app.testutil.createTestContainer
 import com.dailyprogress.app.testutil.Fixtures.d
+import com.dailyprogress.app.testutil.createAiContainer
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -248,5 +251,37 @@ class TodayViewModelTest {
         container.planRepository.setStatus(id, PlanStatus.PAUSED, today)
         advanceUntilIdle()
         assertTrue(state().stageGoals.isEmpty())
+    }
+
+    @Test fun `ai configured is part of today`() = runTest(main.dispatcher) {
+        advanceUntilIdle()
+        assertFalse(state().aiConfigured)
+        assertNull(state().aiNotice)
+        container.close()
+        container = createAiContainer(clock)
+        vm = container.todayViewModel()
+        advanceUntilIdle()
+        assertTrue(state().aiConfigured)
+        assertNull(state().aiNotice)
+    }
+
+    @Test fun `review without due items explains why and clears itself`() = runTest(main.dispatcher) {
+        advanceUntilIdle()
+        assertNull("没有应做项，不去复盘", vm.reviewToday())
+        runCurrent()
+        assertEquals("还没有应做项", state().aiNotice)
+        advanceTimeBy(2_999)
+        runCurrent()
+        assertEquals("还没到三秒", "还没有应做项", state().aiNotice)
+        advanceTimeBy(1)
+        advanceUntilIdle()
+        assertNull("三秒后收起", state().aiNotice)
+        // 有应做项：去复盘，返回今天，不写提示
+        container.planRepository.create(count50(), today)
+        advanceUntilIdle()
+        assertEquals(1, state().due)
+        assertEquals(today, vm.reviewToday())
+        advanceUntilIdle()
+        assertNull(state().aiNotice)
     }
 }

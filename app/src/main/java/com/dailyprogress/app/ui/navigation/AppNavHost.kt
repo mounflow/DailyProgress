@@ -37,6 +37,8 @@ import java.time.LocalDate
 import com.dailyprogress.app.ui.stats.StatsScreen
 import com.dailyprogress.app.ui.stats.StatsViewModel
 import com.dailyprogress.app.ui.plans.PlanDetailScreen
+import com.dailyprogress.app.ui.plans.PlanAssistScreen
+import com.dailyprogress.app.ui.plans.PlanAssistViewModel
 import com.dailyprogress.app.ui.plans.PlanDetailViewModel
 import com.dailyprogress.app.ui.plans.PlanEditorScreen
 import com.dailyprogress.app.ui.plans.PlanEditorViewModel
@@ -108,6 +110,9 @@ fun AppNavHost(navController: NavHostController, container: AppContainer, modifi
                 onOpenSettings = { navController.navigate(Routes.SETTINGS) { launchSingleTop = true } },
                 onNewPlan = { navController.navigate(Routes.PLAN_NEW) { launchSingleTop = true } },
                 onOpenGoal = { navController.navigate(Routes.planGoal(it)) { launchSingleTop = true } },
+                onDailyReview = { navController.navigate(Routes.aiReviewDay(it)) { launchSingleTop = true } },
+                onAskCoach = { navController.navigate(Routes.AI_COACH) { launchSingleTop = true } },
+                onConfigureAi = { navController.navigate(Routes.SETTINGS_AI) { launchSingleTop = true } },
             )
         }
         composable(Routes.PLANS) {
@@ -121,7 +126,20 @@ fun AppNavHost(navController: NavHostController, container: AppContainer, modifi
         }
         composable(Routes.PLAN_NEW) {
             val vm: PlanEditorViewModel = viewModel(factory = viewModelFactory { initializer { container.planEditorViewModel(null) } })
-            PlanEditorScreen(vm, onDone = { navController.popBackStack() })
+            PlanEditorScreen(
+                vm, onDone = { navController.popBackStack() },
+                onAssist = { navController.navigate(Routes.PLAN_ASSIST) { launchSingleTop = true } },
+            )
+        }
+        composable(Routes.PLAN_ASSIST) {
+            val vm: PlanAssistViewModel = viewModel(factory = viewModelFactory { initializer { container.planAssistViewModel() } })
+            PlanAssistScreen(
+                viewModel = vm,
+                onBack = { navController.popBackStack() },
+                onUsed = { navController.popBackStack() },
+                onConfigureAi = { navController.navigate(Routes.SETTINGS_AI) { launchSingleTop = true } },
+                onOpenSettings = { navController.navigate(Routes.SETTINGS_AI) { launchSingleTop = true } },
+            )
         }
         composable(
             Routes.PLAN_EDIT,
@@ -160,6 +178,8 @@ fun AppNavHost(navController: NavHostController, container: AppContainer, modifi
                 onOpenPlan = { navController.navigate(Routes.planDetail(it)) { launchSingleTop = true } },
                 onNewPlan = { navController.navigate(Routes.PLAN_NEW) { launchSingleTop = true } },
                 onOpenSettings = { navController.navigate(Routes.SETTINGS) { launchSingleTop = true } },
+                onWeeklyReview = { navController.navigate(Routes.aiReviewWeek(it)) { launchSingleTop = true } },
+                onConfigureAi = { navController.navigate(Routes.SETTINGS_AI) { launchSingleTop = true } },
             )
         }
         composable(Routes.WORKSPACE) {

@@ -181,4 +181,38 @@ class PlanEditorViewModelTest {
         vm.onValueTypeChange(ValueType.DURATION)
         assertEquals("到 2027年12月19日 共 384 天，平均每天约 27 分钟", state(vm).totalHint)
     }
+
+    @Test fun `a suggestion from the assistant fills the form once`() = runTest(main.dispatcher) {
+        val input = PlanInput(
+            "游泳", ScheduleType.WEEKLY_TIMES, timesPerWeek = 3, valueType = ValueType.DURATION,
+            targetValue = 30.0, endDate = d("2027-06-30"), totalTarget = 600.0,
+        )
+        container.planSuggestionSlot.put(input)
+        val vm = container.planEditorViewModel(null); advanceUntilIdle()
+        assertEquals("还没回到页面：不取", "", state(vm).title)
+        vm.takeSuggestion()
+        val s = state(vm)
+        assertEquals("游泳", s.title)
+        assertEquals(ScheduleType.WEEKLY_TIMES, s.scheduleType)
+        assertEquals("3", s.timesPerWeek)
+        assertEquals(ValueType.DURATION, s.valueType)
+        assertEquals("", s.unit)
+        assertEquals("30", s.target)
+        assertEquals(d("2027-06-30"), s.endDate)
+        assertEquals("600", s.totalTarget)
+        assertEquals(emptyList<PlanField>(), s.errors.map { it.field })
+        assertNotNull("阶段总量的提示跟着出来", s.totalHint)
+        // 取一次就没了：改过的字不会被冲掉
+        vm.onTitleChange("改成这个")
+        vm.takeSuggestion()
+        assertEquals("改成这个", state(vm).title)
+        assertNull(container.planSuggestionSlot.take())
+        // 编辑已有计划不取建议，建议留给新建计划
+        val planId = container.planRepository.create(PlanInput("早睡", ScheduleType.DAILY, valueType = ValueType.NONE), d("2026-12-19"))
+        container.planSuggestionSlot.put(input)
+        val editing = container.planEditorViewModel(planId); advanceUntilIdle()
+        editing.takeSuggestion()
+        assertEquals("早睡", state(editing).title)
+        assertEquals(input, container.planSuggestionSlot.take())
+    }
 }

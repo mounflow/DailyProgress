@@ -1,6 +1,7 @@
 package com.dailyprogress.app.ui.plans
 
 import androidx.compose.ui.platform.ViewRootForTest
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.onNodeWithTag
@@ -262,5 +263,22 @@ class PlanEditorScreenTest {
         save.performScrollTo().assertIsDisplayed()
         val rootHeight = with(compose.density) { compose.onRoot().fetchSemanticsNode().size.height.toDp() }
         assertTrue("保存按钮贴到了页面底边: ${save.getBoundsInRoot().bottom} / $rootHeight", save.getBoundsInRoot().bottom <= rootHeight - 12.dp)
+    }
+
+    @Test fun `a new plan offers the assistant`() {
+        var assist = 0
+        compose.setContent { DailyProgressTheme { PlanEditorContent(state(), PlanEditorActions(onAssist = { assist++ })) } }
+        val button = compose.onNodeWithTag("plan-editor-assist").performScrollTo().assertIsDisplayed().assertTextEquals("AI 帮我制定")
+        // 在“保存”下面
+        val save = compose.onNodeWithTag("editor-save").getBoundsInRoot()
+        assertTrue("AI 帮我制定在保存下面", button.getBoundsInRoot().top >= save.bottom)
+        compose.onNodeWithTag("plan-editor-assist").performClick()
+        assertEquals(1, assist)
+    }
+
+    @Test fun `an existing plan does not offer the assistant`() {
+        compose.setContent { DailyProgressTheme { PlanEditorContent(state().copy(isNew = false), PlanEditorActions()) } }
+        compose.onNodeWithText("编辑计划").assertIsDisplayed()
+        compose.onNodeWithTag("plan-editor-assist").assertDoesNotExist()
     }
 }

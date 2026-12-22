@@ -12,6 +12,7 @@ import com.dailyprogress.app.domain.stats.PlanField
 import com.dailyprogress.app.domain.stats.PlanValidation
 import com.dailyprogress.app.domain.stats.PlanValidationError
 import com.dailyprogress.app.domain.stats.displayUnit
+import com.dailyprogress.app.domain.usecase.plan.PlanSuggestionSlot
 import com.dailyprogress.app.domain.usecase.plan.PlanUseCases
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -56,6 +57,7 @@ class PlanEditorViewModel(
     private val planId: Long?,
     private val planUseCases: PlanUseCases,
     private val clock: Clock,
+    private val slot: PlanSuggestionSlot? = null,
 ) : ViewModel() {
     /** 已有计划的开始日期；新建的是今天。决定阶段总量平均到多少天上 */
     private var startDate: LocalDate? = null
@@ -90,6 +92,26 @@ class PlanEditorViewModel(
                     }
                 }
             }
+        }
+    }
+
+    /** 从“AI 帮我制定”回来：交接的地方有建议就填进表单（只在新建计划时），取一次就没了 */
+    fun takeSuggestion() {
+        if (planId != null) return
+        val input = slot?.take() ?: return
+        update {
+            it.copy(
+                title = input.title,
+                scheduleType = input.scheduleType,
+                weekDays = input.weekDays,
+                timesPerWeek = input.timesPerWeek?.toString() ?: "",
+                valueType = input.valueType,
+                unit = input.unit ?: "",
+                target = input.targetValue?.let { v -> Formatting.number(v) } ?: "",
+                endDate = input.endDate,
+                totalTarget = input.totalTarget?.let { v -> Formatting.number(v) } ?: "",
+                notice = null, errors = emptyList(), formError = null,
+            )
         }
     }
 

@@ -148,7 +148,8 @@ object Formatting {
 
     private fun stageUnit(goal: StageGoal): String = goal.valueType.displayUnit(goal.unit)
 
-    private fun fullDate(date: LocalDate): String = "${date.year}年${date.monthValue}月${date.dayOfMonth}日"
+    /** “2027年12月19日” */
+    fun fullDate(date: LocalDate): String = "${date.year}年${date.monthValue}月${date.dayOfMonth}日"
 
     private fun stageAmount(amount: Double, unit: String): String =
         if (unit.isEmpty()) number(amount) else value(amount, unit)
