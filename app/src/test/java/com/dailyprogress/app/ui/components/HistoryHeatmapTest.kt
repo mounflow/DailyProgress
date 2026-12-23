@@ -8,10 +8,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -140,16 +142,17 @@ class HistoryHeatmapTest {
         compose.onNodeWithTag("history-cell-2026-12-20").performClick()                // 有圈照旧能点
     }
 
-    @Test fun `the four states are four colours`() {
+    @Test fun `finished days get a red flower and unfinished ones a sad face`() {
         val start = d("2026-09-21")
         val four = listOf(
             PlanHistoryCell(start, HistoryCellState.DONE), PlanHistoryCell(start.plusDays(1), HistoryCellState.PARTIAL),
             PlanHistoryCell(start.plusDays(2), HistoryCellState.MISSED), PlanHistoryCell(start.plusDays(3), HistoryCellState.EXCLUDED),
         )
         compose.setContent { DailyProgressTheme { HistoryHeatmap(four, {}, Modifier.padding(8.dp)) } }
-        assertColour(LightAppColors.heatDone, compose.px(compose.onNodeWithTag("history-cell-2026-09-21")), "完成")
-        assertColour(LightAppColors.heatPartial, compose.px(compose.onNodeWithTag("history-cell-2026-09-22")), "部分完成")
-        assertColour(LightAppColors.heatMissed, compose.px(compose.onNodeWithTag("history-cell-2026-09-23")), "未完成")
-        assertColour(LightAppColors.heatNone, compose.px(compose.onNodeWithTag("history-cell-2026-09-24")), "不计入")
+        compose.onNodeWithTag("history-flower-2026-09-21", useUnmergedTree = true).assertExists()
+        compose.onNodeWithTag("history-sad-2026-09-22", useUnmergedTree = true).assertExists()
+        compose.onNodeWithTag("history-sad-2026-09-23", useUnmergedTree = true).assertExists()
+        compose.onAllNodesWithTag("history-sad-2026-09-24", useUnmergedTree = true).assertCountEquals(0)
+        compose.onAllNodesWithTag("history-flower-2026-09-24", useUnmergedTree = true).assertCountEquals(0)
     }
 }

@@ -19,9 +19,9 @@ data class AppColors(
     val muted: Color,                                  // 弱文字：未来的日期、占位提示
     val hairline: Color, val track: Color, val rowDone: Color, val chartStub: Color,
     val notice: Color,                                 // 出错提示条的底，字用 error
-    val heatDone: Color, val heatPartial: Color, val heatMissed: Color, val heatNone: Color,   // 两处热力图
-    val calNone: Color, val calMiss: Color, val calLow: Color, val calMid: Color, val calHigh: Color,   // 月历的五种格子
-    val onCalLow: Color, val onCalMid: Color,          // 低、中两档格子里的字；高档用 onPrimary，另两种用 onSurfaceVariant
+    // 日历和热力图的格子（PRD 3.6、3.7、5.3）：按期完成盖小红花，没按期完成是伤心表情，没有应做项/不计入/还没到是素格
+    val calDone: Color, val calMiss: Color, val calNone: Color,
+    val flower: Color, val flowerCenter: Color, val sadFace: Color,
 )
 
 val LightAppColors = AppColors(
@@ -34,9 +34,8 @@ val LightAppColors = AppColors(
     muted = Color(0xFF8A948E),
     hairline = Color(0xFFEEF1EF), track = Color(0xFFE8EDEA), rowDone = Color(0xFFF4F8F5), chartStub = Color(0xFFDDE4E0),
     notice = Color(0xFFFBEDEB),
-    heatDone = Color(0xFF2E6B5A), heatPartial = Color(0xFF86C9AE), heatMissed = Color(0xFFCDD6D0), heatNone = Color(0xFFEDF1EE),
-    calNone = Color(0xFFF3F6F4), calMiss = Color(0xFFE6EBE8), calLow = Color(0xFFBFE7D6), calMid = Color(0xFF86C9AE), calHigh = Color(0xFF2E6B5A),
-    onCalLow = Color(0xFF1F5A4A), onCalMid = Color(0xFF0F3D2E),
+    calDone = Color(0xFFE3F3EC), calMiss = Color(0xFFFFF3E2), calNone = Color(0xFFF3F6F4),
+    flower = Color(0xFFE5484D), flowerCenter = Color(0xFFFFC83D), sadFace = Color(0xFFB56A24),
 )
 
 val DarkAppColors = AppColors(
@@ -49,9 +48,8 @@ val DarkAppColors = AppColors(
     muted = Color(0xFF7E8882),
     hairline = Color(0xFF2A312C), track = Color(0xFF343B36), rowDone = Color(0xFF171D19), chartStub = Color(0xFF343B36),
     notice = Color(0xFF3A1F1F),
-    heatDone = Color(0xFF8FD3BD), heatPartial = Color(0xFF2F7D66), heatMissed = Color(0xFF3A423D), heatNone = Color(0xFF242A26),
-    calNone = Color(0xFF1F2621), calMiss = Color(0xFF2C342E), calLow = Color(0xFF1B4B3E), calMid = Color(0xFF23604E), calHigh = Color(0xFF8FD3BD),
-    onCalLow = Color(0xFFCFE9DD), onCalMid = Color(0xFFCFE9DD),
+    calDone = Color(0xFF173B30), calMiss = Color(0xFF3A2A16), calNone = Color(0xFF1F2621),
+    flower = Color(0xFFFF5A5F), flowerCenter = Color(0xFFFFD666), sadFace = Color(0xFFE5B26C),
 )
 
 val LocalAppColors = staticCompositionLocalOf { LightAppColors }

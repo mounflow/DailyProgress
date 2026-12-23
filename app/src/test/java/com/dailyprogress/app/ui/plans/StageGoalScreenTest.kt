@@ -2,6 +2,7 @@ package com.dailyprogress.app.ui.plans
 
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getBoundsInRoot
@@ -131,11 +132,14 @@ class StageGoalScreenTest {
         assertTrue("标题、日期范围、格子墙的顺序不对: $t / $r / $g", t.bottom <= r.top && r.bottom <= g.top && t.left >= c.left)
     }
 
-    @Test fun `the grid takes its colours from the same place as the plan's history`() {
+    @Test fun `the grid uses the same stamps as the plan's history, with a legend beside the title`() {
         show()
-        assertColour(LightAppColors.heatDone, compose.px(compose.onNodeWithTag("goal-cell-2026-12-20")), "完成")
-        assertColour(LightAppColors.heatMissed, compose.px(compose.onNodeWithTag("goal-cell-2026-12-22")), "今天还没记")
-        assertColour(LightAppColors.heatNone, compose.px(compose.onNodeWithTag("goal-cell-2026-12-23")), "还没到")
+        compose.onNodeWithTag("goal-flower-2026-12-20", useUnmergedTree = true).assertExists()
+        compose.onNodeWithTag("goal-flower-2026-12-21", useUnmergedTree = true).assertExists()
+        compose.onNodeWithTag("goal-sad-2026-12-22", useUnmergedTree = true).assertExists()
+        compose.onAllNodesWithTag("goal-sad-2026-12-23", useUnmergedTree = true).assertCountEquals(0)
+        assertColour(LightAppColors.calNone, compose.px(compose.onNodeWithTag("goal-cell-2026-12-23")), "还没到")
+        compose.onNodeWithTag("stamp-legend", useUnmergedTree = true).assertIsDisplayed()
     }
 
     @Test fun `the weekdays sit in a row of little squares above the calendars`() {

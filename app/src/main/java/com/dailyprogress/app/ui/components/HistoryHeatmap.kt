@@ -52,11 +52,11 @@ private fun Modifier.overflowRight() = layout { measurable, constraints ->
 
 /**
  * 把 cells 按周排成列、周一到周日排成 7 行，左边标星期，上面标月份，这样才读得出是日历。
- * 四种状态四种颜色，见 [heatColor]（PRD 3.6）。
+ * 按期完成（DONE）的格子是浅绿底、盖一朵小红花；部分完成、未完成是浅暖底、盖一个伤心表情；不计入和还没到是素格（PRD 3.6）。
  * 格子铺满给定的宽度：格距 =（宽度 − 左边星期一列 16dp − 右边给月份标签留的量）÷ 列数，夹在 16dp 和 24dp 之间；
  * 放不下（算出来不到 16dp）时格距取 16dp、横向滚动。格子是“格距 − 4dp”的方块。
  * [today] 不为空、又在 cells 里时，这一格外面加一圈主色描边、里面留一圈卡片色（节点 history-today）。
- * 每个有状态的格子都带 testTag（history-cell-日期，落在里面那个色块上）；除了不计入以外的格子都能点。
+ * 每个有状态的格子都带 testTag（history-cell-日期，落在里面的格子上）；除了不计入以外的格子都能点。
  */
 @Composable
 fun HistoryHeatmap(cells: List<PlanHistoryCell>, onCellClick: (LocalDate) -> Unit, modifier: Modifier = Modifier, today: LocalDate? = null) {
@@ -127,15 +127,25 @@ fun HistoryHeatmap(cells: List<PlanHistoryCell>, onCellClick: (LocalDate) -> Uni
                                             .testTag("history-today"),
                                     )
                                 }
-                                // 今天那一格往里缩一圈（描边 2dp、卡片色 3dp），别的格子四周各留一半格距
+                                // 今天那一格往里缩一圈（描边 2dp、卡片色 2dp），别的格子四周各留一半格距
+                                val mark = markOf(state)
                                 Box(
                                     Modifier.fillMaxSize()
-                                        .padding(if (isToday) 5.dp else Dimens.heatGap / 2)
+                                        .padding(if (isToday) 4.dp else Dimens.heatGap / 2)
                                         .clip(RoundedCornerShape(Dimens.heatCellRadius))
-                                        .background(heatColor(state))
+                                        .background(markBackground(mark))
                                         .then(if (state != null) Modifier.testTag("history-cell-$date") else Modifier)
                                         .then(if (clickable) Modifier.clickable { onCellClick(date) } else Modifier),
-                                )
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    if (state != null && mark != DayMark.NONE) {
+                                        DayStamp(
+                                            mark,
+                                            Modifier.fillMaxSize(0.78f).testTag(if (mark == DayMark.FLOWER) "history-flower-$date" else "history-sad-$date"),
+                                            size = null,
+                                        )
+                                    }
+                                }
                             }
                         }
                     }

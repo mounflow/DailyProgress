@@ -4,8 +4,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -45,18 +47,27 @@ class HeatmapCalendarTest {
             }
         }
 
-    @Test fun `cells come in six looks`() {
+    @Test fun `finished days wear a red flower and unfinished days a sad face`() {
         // 12 月 1 日是周二；1 到 6 号在第一行
-        show(listOf(cell(1, 0, 0), cell(2, 4, 0), cell(3, 4, 1), cell(4, 4, 2), cell(5, 4, 3), HeatmapCell(LocalDate.of(2026, 12, 6), 4, 0, true)))
-        assertColour(LightAppColors.calNone, compose.px(compose.onNodeWithTag("heat-2026-12-01"), dx = -15.dp), "没有应做项")
-        assertColour(LightAppColors.calMiss, compose.px(compose.onNodeWithTag("heat-2026-12-02"), dx = -15.dp), "有应做项没做完")
-        assertColour(LightAppColors.calLow, compose.px(compose.onNodeWithTag("heat-2026-12-03"), dx = -15.dp), "25%")
-        assertColour(LightAppColors.calMid, compose.px(compose.onNodeWithTag("heat-2026-12-04"), dx = -15.dp), "50%")
-        assertColour(LightAppColors.calHigh, compose.px(compose.onNodeWithTag("heat-2026-12-05"), dx = -15.dp), "75%")
+        show(listOf(cell(1, 0, 0), cell(2, 4, 0), cell(3, 4, 1), cell(4, 4, 4), cell(5, 2, 2), HeatmapCell(LocalDate.of(2026, 12, 6), 4, 0, true)))
+        assertColour(LightAppColors.calNone, compose.px(compose.onNodeWithTag("heat-2026-12-01"), dx = -15.dp), "没有应做项是素格")
+        assertColour(LightAppColors.calMiss, compose.px(compose.onNodeWithTag("heat-2026-12-02"), dx = -15.dp), "没做完是浅暖底")
+        assertColour(LightAppColors.calMiss, compose.px(compose.onNodeWithTag("heat-2026-12-03"), dx = -15.dp), "部分完成也是伤心表情")
+        assertColour(LightAppColors.calDone, compose.px(compose.onNodeWithTag("heat-2026-12-04"), dx = -15.dp), "按期完成是浅绿底")
         assertColour(LightColors.background, compose.px(compose.onNodeWithTag("heat-2026-12-06"), dx = -15.dp), "未来的日子是透明的")
-        for ((day, colour) in listOf(1 to LightColors.onSurfaceVariant, 2 to LightColors.onSurfaceVariant, 3 to LightAppColors.onCalLow, 4 to LightAppColors.onCalMid, 5 to LightColors.onPrimary, 6 to LightAppColors.muted)) {
-            assertColour(colour, textColorOf(compose.onNodeWithText("$day", useUnmergedTree = true)), "$day 号的字")
-        }
+        // 有章的日子：按期完成是小红花，其他是伤心表情
+        compose.onNodeWithTag("heat-flower-2026-12-04", useUnmergedTree = true).assertExists()
+        compose.onNodeWithTag("heat-flower-2026-12-05", useUnmergedTree = true).assertExists()
+        compose.onNodeWithTag("heat-sad-2026-12-02", useUnmergedTree = true).assertExists()
+        compose.onNodeWithTag("heat-sad-2026-12-03", useUnmergedTree = true).assertExists()
+        compose.onAllNodesWithTag("heat-sad-2026-12-01", useUnmergedTree = true).assertCountEquals(0)
+        compose.onAllNodesWithTag("heat-flower-2026-12-06", useUnmergedTree = true).assertCountEquals(0)
+        for (day in 1..5) assertColour(LightColors.onSurface, textColorOf(compose.onNodeWithText("$day", useUnmergedTree = true)), "$day 号的字")
+        assertColour(LightAppColors.muted, textColorOf(compose.onNodeWithText("6", useUnmergedTree = true)), "6 号的字")
+        // 图例
+        compose.onNodeWithTag("stamp-legend", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("按期完成", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("未完成", useUnmergedTree = true).assertExists()
     }
 
     @Test fun `the selected day is ringed in ink with a light gap, and today in green when it is not the selected day`() {

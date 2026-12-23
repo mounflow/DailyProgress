@@ -26,10 +26,10 @@ class AppColorsTest {
                 "正文·卡片" to (s.onSurface to a.card), "正文·页面" to (s.onSurface to s.background),
                 "次要·卡片" to (s.onSurfaceVariant to a.card), "次要·页面" to (s.onSurfaceVariant to s.background),
                 "次要·做过的行" to (s.onSurfaceVariant to a.rowDone),
-                "次要·没有应做项的格子" to (s.onSurfaceVariant to a.calNone), "次要·没做完的格子" to (s.onSurfaceVariant to a.calMiss),
+                "次要·素格" to (s.onSurfaceVariant to a.calNone),
+                "正文·素格" to (s.onSurface to a.calNone), "正文·按期完成的格子" to (s.onSurface to a.calDone), "正文·未完成的格子" to (s.onSurface to a.calMiss),
                 "浅绿底上的字" to (a.onTint to a.tint), "暖色底上的字" to (a.onAttention to a.attention),
                 "主色上的字" to (s.onPrimary to s.primary),
-                "低档格子里的字" to (a.onCalLow to a.calLow), "中档格子里的字" to (a.onCalMid to a.calMid), "高档格子里的字" to (s.onPrimary to a.calHigh),
             )
             for ((what, fgToBg) in pairs) {
                 val c = contrast(fgToBg.first, fgToBg.second)
@@ -38,22 +38,23 @@ class AppColorsTest {
         }
     }
 
-    @Test fun `heat colours run from faint to strong and stand out from the card`() {
-        // 浅色下越浓越深，深色下越浓越亮
-        assertTrue(lum(LightAppColors.heatNone) > lum(LightAppColors.heatMissed) && lum(LightAppColors.heatMissed) > lum(LightAppColors.heatPartial) && lum(LightAppColors.heatPartial) > lum(LightAppColors.heatDone))
-        assertTrue(lum(DarkAppColors.heatNone) < lum(DarkAppColors.heatMissed) && lum(DarkAppColors.heatMissed) < lum(DarkAppColors.heatPartial) && lum(DarkAppColors.heatPartial) < lum(DarkAppColors.heatDone))
+    @Test fun `the flower and the sad face stand out from their cells`() {
         for ((name, scheme) in themes) {
             val (_, a) = scheme
-            assertTrue("$name：有记录的格子不够显眼", contrast(a.heatDone, a.card) >= 3.0)
-            assertTrue("$name：没记录和没有应做项分不开", contrast(a.heatMissed, a.heatNone) >= 1.15)
+            assertTrue("$name：小红花在自己的格子上看不清", contrast(a.flower, a.calDone) >= 3.0)
+            assertTrue("$name：花心要和红花瓣分得开", contrast(a.flowerCenter, a.flower) >= 2.0)
+            assertTrue("$name：伤心表情在自己的格子上看不清", contrast(a.sadFace, a.calMiss) >= 3.0)
+            assertTrue("$name：素格和卡片分不开", contrast(a.calNone, a.card) >= 1.05)
+            val spread = maxOf(kotlin.math.abs(a.calDone.red - a.calMiss.red), kotlin.math.abs(a.calDone.green - a.calMiss.green), kotlin.math.abs(a.calDone.blue - a.calMiss.blue))
+            assertTrue("$name：按期完成和未完成的格子颜色分不开", spread >= 0.04f)
         }
     }
 
-    @Test fun `calendar cells tell their five kinds apart`() {
-        val l = LightAppColors
-        assertTrue(lum(l.calNone) > lum(l.calMiss) && lum(l.calMiss) > lum(l.calLow) && lum(l.calLow) > lum(l.calMid) && lum(l.calMid) > lum(l.calHigh))
-        val d = DarkAppColors
-        assertTrue(lum(d.calNone) < lum(d.calMiss) && lum(d.calMiss) < lum(d.calLow) && lum(d.calLow) < lum(d.calMid) && lum(d.calMid) < lum(d.calHigh))
+    @Test fun `the calendar has three kinds of cells`() {
+        // 浅色是浅底深一点；深色是深底亮一点；两种底和素格都不一样
+        for (a in listOf(LightAppColors, DarkAppColors)) {
+            assertTrue(a.calDone != a.calMiss && a.calDone != a.calNone && a.calMiss != a.calNone)
+        }
     }
 
     @Test fun `the card is not the same colour as the page behind it`() {

@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -26,6 +27,7 @@ import com.dailyprogress.app.domain.stats.Formatting
 import com.dailyprogress.app.ui.components.AppCard
 import com.dailyprogress.app.ui.components.AppTopBar
 import com.dailyprogress.app.ui.components.MonthGrid
+import com.dailyprogress.app.ui.components.StampLegend
 import com.dailyprogress.app.ui.components.StageGoalCard
 import com.dailyprogress.app.ui.theme.Dimens
 
@@ -73,7 +75,11 @@ fun StageGoalContent(state: StageGoalUiState, actions: StageGoalActions) {
                     StageGoalCard(goal, heading = null)
                     // 上下各留 12dp（别的卡片是 14dp）：一年的格子墙要在这台手机上一屏放得下
                     AppCard(Modifier.fillMaxWidth().testTag("goal-card"), contentPadding = PaddingValues(horizontal = Dimens.cardPadding, vertical = 12.dp)) {
-                        Text("整个目标期的记录", style = MaterialTheme.typography.titleSmall, color = scheme.onSurface)
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                            Text("整个目标期的记录", style = MaterialTheme.typography.titleSmall, color = scheme.onSurface)
+                            Spacer(Modifier.weight(1f))
+                            StampLegend(compact = true)
+                        }
                         Spacer(Modifier.height(4.dp))
                         Text(Formatting.goalRange(goal), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
                         Spacer(Modifier.height(8.dp))

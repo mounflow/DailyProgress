@@ -126,16 +126,19 @@ class MonthGridTest {
         assertEquals(365, tags.count { it.startsWith("goal-cell-") })
     }
 
-    @Test fun `cell colours follow the state, and days not yet reached look like days that do not count`() {
+    @Test fun `finished days get a red flower, unfinished ones a sad face, and the rest stay plain`() {
         show(
             months("2026-12-20" to HistoryCellState.DONE, "2026-12-21" to HistoryCellState.PARTIAL,
                 "2026-12-22" to HistoryCellState.MISSED, "2026-12-23" to HistoryCellState.EXCLUDED),
         )
-        assertColour(LightAppColors.heatDone, compose.px(compose.onNodeWithTag("goal-cell-2026-12-20")), "完成")
-        assertColour(LightAppColors.heatPartial, compose.px(compose.onNodeWithTag("goal-cell-2026-12-21")), "部分完成")
-        assertColour(LightAppColors.heatMissed, compose.px(compose.onNodeWithTag("goal-cell-2026-12-22")), "未完成")
-        assertColour(LightAppColors.heatNone, compose.px(compose.onNodeWithTag("goal-cell-2026-12-23")), "不计入")
-        assertColour(LightAppColors.heatNone, compose.px(compose.onNodeWithTag("goal-cell-2026-12-24")), "还没到")
+        compose.onNodeWithTag("goal-flower-2026-12-20", useUnmergedTree = true).assertExists()
+        compose.onNodeWithTag("goal-sad-2026-12-21", useUnmergedTree = true).assertExists()
+        compose.onNodeWithTag("goal-sad-2026-12-22", useUnmergedTree = true).assertExists()
+        compose.onAllNodesWithTag("goal-sad-2026-12-23", useUnmergedTree = true).assertCountEquals(0)
+        compose.onAllNodesWithTag("goal-flower-2026-12-23", useUnmergedTree = true).assertCountEquals(0)
+        compose.onAllNodesWithTag("goal-sad-2026-12-24", useUnmergedTree = true).assertCountEquals(0)
+        assertColour(LightAppColors.calNone, compose.px(compose.onNodeWithTag("goal-cell-2026-12-23")), "不计入")
+        assertColour(LightAppColors.calNone, compose.px(compose.onNodeWithTag("goal-cell-2026-12-24")), "还没到")
     }
 
     @Test fun `today is ringed once, around today's cell`() {

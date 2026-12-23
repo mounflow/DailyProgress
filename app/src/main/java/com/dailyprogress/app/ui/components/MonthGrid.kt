@@ -41,9 +41,10 @@ private const val PER_ROW = 4               // 一行放几个月历
 private val WEEKDAYS = listOf("一", "二", "三", "四", "五", "六", "日")
 
 /**
- * 整个目标期的热力图，按月排：一行 4 个月历，周一到周日 7 列。只看，不能点。
- * 格宽跟着可用宽度走，4 个月历正好铺满。目标期里的每一天都有一格：今天及之前按状态上色（和计划详情页的热力图用同一套颜色，
- * 见 heatColor），还没到的日子和不计入画成同一种最淡的格子，这样看得出剩下多大一片。今天那一格外面加一圈边框。
+ * 整个目标期的月历，按月排：一行 4 个月历，周一到周日 7 列。只看，不能点。
+ * 格宽跟着可用宽度走，4 个月历正好铺满。目标期里的每一天都有一格：今天及之前按期完成（DONE）的格子盖一朵小红花，
+ * 部分完成、未完成盖一个伤心表情（和计划详情页的热力图用同一套标记，见 [DayStamp]）；还没到的日子和不计入画成同一种素格，
+ * 这样看得出剩下多大一片。今天那一格外面加一圈边框。
  */
 @Composable
 fun MonthGrid(months: List<GoalMonth>, today: LocalDate, modifier: Modifier = Modifier) {
@@ -115,11 +116,21 @@ private fun MonthBlock(month: GoalMonth, first: Boolean, pitch: Dp, today: Local
 @Composable
 private fun Cell(date: LocalDate, state: HistoryCellState?, isToday: Boolean, pitch: Dp) {
     val ring = MaterialTheme.colorScheme.onSurface
+    val mark = markOf(state)
     Box(Modifier.size(pitch).testTag("goal-cell-$date")) {
         if (isToday) Box(Modifier.fillMaxSize().border(1.dp, ring, RoundedCornerShape(3.dp)).testTag("goal-today"))
         Box(
-            Modifier.padding(if (isToday) 2.dp else 1.dp).fillMaxSize()
-                .clip(RoundedCornerShape(Dimens.monthCellRadius)).background(heatColor(state)),
-        )
+            Modifier.padding(1.dp).fillMaxSize()
+                .clip(RoundedCornerShape(Dimens.monthCellRadius)).background(markBackground(mark)),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (mark != DayMark.NONE) {
+                DayStamp(
+                    mark,
+                    Modifier.fillMaxSize(0.84f).testTag(if (mark == DayMark.FLOWER) "goal-flower-$date" else "goal-sad-$date"),
+                    size = null,
+                )
+            }
+        }
     }
 }

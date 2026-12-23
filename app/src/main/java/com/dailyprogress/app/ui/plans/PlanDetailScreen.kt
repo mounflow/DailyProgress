@@ -48,6 +48,7 @@ import com.dailyprogress.app.ui.components.Bar
 import com.dailyprogress.app.ui.components.BarChart
 import com.dailyprogress.app.ui.components.ConfirmDialog
 import com.dailyprogress.app.ui.components.HistoryHeatmap
+import com.dailyprogress.app.ui.components.StampLegend
 import com.dailyprogress.app.ui.components.PillButton
 import com.dailyprogress.app.ui.components.PillKind
 import com.dailyprogress.app.ui.components.StageGoalCard
@@ -151,7 +152,11 @@ fun PlanDetailContent(state: PlanDetailUiState, actions: PlanDetailActions) {
                 }
 
                 AppCard(Modifier.fillMaxWidth().testTag("detail-history")) {
-                    Text("最近三个月的记录", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text("最近三个月的记录", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
+                        Spacer(Modifier.weight(1f))
+                        StampLegend(compact = true)
+                    }
                     Spacer(Modifier.height(10.dp))
                     HistoryHeatmap(data.cells, actions.onDayClick, Modifier.fillMaxWidth(), today = state.today)
                 }
