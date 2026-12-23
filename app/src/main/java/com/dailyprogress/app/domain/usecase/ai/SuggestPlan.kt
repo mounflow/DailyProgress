@@ -63,7 +63,8 @@ class SuggestPlan(
             unit = s.unit?.trim()?.takeIf { it.isNotEmpty() },
             targetValue = s.targetValue,
             endDate = end,
-            totalTarget = s.totalTarget,
+            // 阶段总量必须配合截止日期；模型只给了总量时忽略它，不因此让整份建议作废
+            totalTarget = s.totalTarget.takeIf { end != null },
         )
     }
 

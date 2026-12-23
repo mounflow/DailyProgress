@@ -59,6 +59,11 @@ class SuggestPlanTest {
                 PlanInput("游泳", ScheduleType.WEEKLY_TIMES, timesPerWeek = 3, valueType = ValueType.DURATION, targetValue = 30.0, endDate = d("2027-06-30"), totalTarget = 600.0),
                 container.suggestPlan.suggest("想学游泳").input,
             )
+            // 没截止日期却给了阶段总量：忽略阶段总量，其余照用，不再重试
+            ai.text("""{"title":"半马","scheduleType":"DAILY","valueType":"DURATION","targetValue":10,"totalTarget":840}""")
+            val noEnd = container.suggestPlan.suggest("想跑半马").input
+            assertEquals(PlanInput("半马", ScheduleType.DAILY, valueType = ValueType.DURATION, targetValue = 10.0), noEnd)
+            assertEquals(4, ai.calls.size)
         } finally {
             container.close()
         }

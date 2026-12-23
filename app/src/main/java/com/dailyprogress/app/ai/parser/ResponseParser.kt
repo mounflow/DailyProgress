@@ -8,7 +8,7 @@ import kotlinx.serialization.json.jsonObject
 
 /** 读模型给的 JSON：关键词、计划建议。模型爱把 JSON 包在代码块里、前后加话，所以先找第一个配平的对象（架构 7.5） */
 object ResponseParser {
-    private val json = Json { ignoreUnknownKeys = true; isLenient = true }
+    private val json = Json { ignoreUnknownKeys = true; isLenient = true; coerceInputValues = true }
 
     /** 最多 6 个：去掉首尾空白，空的和重复的不要；读不出来返回空表 */
     fun keywords(text: String): List<String> = firstJsonObject(text)?.let { obj ->

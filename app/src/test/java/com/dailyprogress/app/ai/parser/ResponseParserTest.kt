@@ -53,6 +53,15 @@ class ResponseParserTest {
         assertEquals("每周三次，比每天做容易坚持。", plan.rationale)
     }
 
+    @Test fun `null for a non-nullable plan field falls back to the default`() {
+        val reply = """{"title": "半马训练", "scheduleType": "WEEKLY_TIMES", "weekDays": null, "timesPerWeek": 4,
+            "valueType": "DURATION", "unit": null, "targetValue": 30, "endDate": null, "totalTarget": null, "rationale": "循序渐进。"}"""
+        val plan = ResponseParser.plan(reply)!!
+        assertEquals(emptyList<Int>(), plan.weekDays)
+        assertEquals(4, plan.timesPerWeek)
+        assertEquals(30.0, plan.targetValue!!, 0.0)
+    }
+
     @Test fun `an unbalanced or missing object gives no plan`() {
         assertNull(ResponseParser.plan("今天做不了。"))
         assertNull(ResponseParser.plan("""{"title": "x", "scheduleType": "DAILY""""))
