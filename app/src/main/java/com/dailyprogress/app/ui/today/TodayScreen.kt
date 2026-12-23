@@ -5,10 +5,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -280,15 +282,16 @@ private fun TodayList(state: TodayUiState, actions: TodayActions, withGoals: Boo
 @Composable
 private fun TodayAi(state: TodayUiState, actions: TodayActions) {
     Column {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Dimens.cardGap)) {
+        // 两张卡片一样宽、一样高：高度取两张里高的那张，文字只占一行
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(Dimens.cardGap)) {
             if (state.aiConfigured) {
                 AiEntryCard(
                     "今日复盘", "基于今天的完成情况", AppIcons.Sparkle, "today-review",
-                    onClick = actions.onDailyReview, dimmed = state.due == 0, modifier = Modifier.weight(1f),
+                    onClick = actions.onDailyReview, dimmed = state.due == 0, modifier = Modifier.weight(1f).fillMaxHeight(),
                 )
                 AiEntryCard(
-                    "问教练", "能查你的数据，随时提问", AppIcons.Chat, "today-coach",
-                    onClick = actions.onAskCoach, modifier = Modifier.weight(1f),
+                    "问教练", "能查数据，随时提问", AppIcons.Chat, "today-coach",
+                    onClick = actions.onAskCoach, modifier = Modifier.weight(1f).fillMaxHeight(),
                 )
             } else {
                 AiEntryCard(
@@ -311,7 +314,7 @@ private fun TodayAi(state: TodayUiState, actions: TodayActions) {
 private fun AiEntryCard(title: String, subtitle: String, icon: ImageVector, tag: String, onClick: () -> Unit, modifier: Modifier = Modifier, dimmed: Boolean = false) {
     val scheme = MaterialTheme.colorScheme
     AppCard(
-        modifier.fillMaxWidth().alpha(if (dimmed) 0.4f else 1f).clip(RoundedCornerShape(Dimens.cardRadius)).clickable(onClick = onClick).testTag(tag),
+        modifier.alpha(if (dimmed) 0.4f else 1f).clip(RoundedCornerShape(Dimens.cardRadius)).clickable(onClick = onClick).testTag(tag),
         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -320,7 +323,7 @@ private fun AiEntryCard(title: String, subtitle: String, icon: ImageVector, tag:
             Column(Modifier.weight(1f)) {
                 Text(title, style = MaterialTheme.typography.titleSmall, color = scheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.height(2.dp))
-                Text(subtitle, style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(subtitle, style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
