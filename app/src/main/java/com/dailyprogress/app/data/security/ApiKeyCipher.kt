@@ -1,7 +1,6 @@
 package com.dailyprogress.app.data.security
 
 import java.security.GeneralSecurityException
-import java.security.SecureRandom
 import java.util.Base64
 import javax.crypto.Cipher
 import javax.crypto.spec.GCMParameterSpec
@@ -12,14 +11,12 @@ import javax.crypto.spec.SecretKeySpec
  * 解不开抛异常（换了一把密钥是 GeneralSecurityException，存的内容不是密文是 IllegalArgumentException）。
  */
 class ApiKeyCipher(private val keys: KeyProvider) {
-    private val random = SecureRandom()
-
     fun encrypt(plain: String): String {
-        // 每次都用新的 IV：同一条密钥存两次，库里看起来也不一样
-        val iv = ByteArray(IV_BYTES).also(random::nextBytes)
-        val box = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, keys.key(), GCMParameterSpec(TAG_BITS, iv)) }
+        // IV 让 Cipher 自己生成（12 字节随机）：Android Keystore 里的密钥默认要求随机加密，调用方自己传 IV 会抛
+        // InvalidAlgorithmParameterException（Caller-provided IV not permitted）；同一条密钥存两次，库里看起来也不一样
+        val box = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, keys.key()) }
         val sealed = box.doFinal(plain.toByteArray(Charsets.UTF_8))
-        return Base64.getEncoder().encodeToString(iv + sealed)
+        return Base64.getEncoder().encodeToString(box.iv + sealed)
     }
 
     fun decrypt(stored: String): String {
