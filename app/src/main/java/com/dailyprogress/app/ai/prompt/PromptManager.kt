@@ -69,7 +69,7 @@ object PromptManager {
         AiMode.DISCUSS, AiMode.COACH -> 0.7 to 1500
         AiMode.ORGANIZE, AiMode.DAILY_REVIEW, AiMode.WEEKLY_REVIEW -> 0.5 to 2500
         AiMode.KEYWORDS -> 0.1 to 300
-        AiMode.PLAN -> 0.3 to 800
+        AiMode.PLAN -> 0.3 to 8000
     }
 
     private fun organize(type: String): String = buildString {

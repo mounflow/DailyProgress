@@ -79,6 +79,6 @@ class PromptManagerTest {
         assertEquals(0.5 to 2500, PromptManager.generation(AiMode.DAILY_REVIEW))
         assertEquals(0.5 to 2500, PromptManager.generation(AiMode.WEEKLY_REVIEW))
         assertEquals(0.1 to 300, PromptManager.generation(AiMode.KEYWORDS))
-        assertEquals(0.3 to 800, PromptManager.generation(AiMode.PLAN))
+        assertEquals(0.3 to 8000, PromptManager.generation(AiMode.PLAN))
     }
 }
