@@ -287,7 +287,7 @@ private fun TodayAi(state: TodayUiState, actions: TodayActions) {
                     onClick = actions.onDailyReview, dimmed = state.due == 0, modifier = Modifier.weight(1f),
                 )
                 AiEntryCard(
-                    "问教练", "不带数据，随时提问", AppIcons.Chat, "today-coach",
+                    "问教练", "能查你的数据，随时提问", AppIcons.Chat, "today-coach",
                     onClick = actions.onAskCoach, modifier = Modifier.weight(1f),
                 )
             } else {

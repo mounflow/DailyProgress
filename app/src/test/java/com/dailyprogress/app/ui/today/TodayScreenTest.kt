@@ -410,7 +410,7 @@ class TodayScreenTest {
         compose.onNodeWithText("今日复盘").assertIsDisplayed()
         compose.onNodeWithText("基于今天的完成情况").assertIsDisplayed()
         compose.onNodeWithText("问教练").assertIsDisplayed()
-        compose.onNodeWithText("不带数据，随时提问").assertIsDisplayed()
+        compose.onNodeWithText("能查你的数据，随时提问").assertIsDisplayed()
         r.performClick()
         c.performClick()
         assertEquals(1, review)
