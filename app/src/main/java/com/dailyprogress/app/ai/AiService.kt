@@ -21,4 +21,7 @@ interface AiService {
 
     /** 测试连接；出错抛 AiException */
     suspend fun ping(config: ProviderConfig): Duration
+
+    /** 服务商现在能用的模型名（只读，不花 token）；出错抛 AiException */
+    suspend fun listModels(config: ProviderConfig): List<String>
 }

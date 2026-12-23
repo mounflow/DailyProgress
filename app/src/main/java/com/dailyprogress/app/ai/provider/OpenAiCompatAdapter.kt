@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.job
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -73,6 +74,48 @@ class OpenAiCompatAdapter(baseClient: OkHttpClient = OkHttpClient(), timeouts: A
     }.flowOn(Dispatchers.IO)
 
     private val NO_RETRY = setOf(401, 403, 404, 429)
+
+    override suspend fun listModels(config: ProviderConfig): List<String> = withContext(Dispatchers.IO) {
+        try {
+            client.newCall(modelsRequest(config)).execute().use { response ->
+                val body = response.body.string()
+                if (!response.isSuccessful) throw AiException(problemOf(response.code, errorText(body)))
+                modelsOf(body)
+            }
+        } catch (e: IOException) {
+            currentCoroutineContext().ensureActive()
+            throw AiException(AiErrorKind.NETWORK)
+        }
+    }
+
+    /** `GET {baseUrl}/models`（OpenAI 兼容的模型列表）。地址、密钥坏了和发对话一样报，不冒 IllegalArgumentException */
+    private fun modelsRequest(config: ProviderConfig): Request {
+        val builder = try {
+            Request.Builder()
+                .url(config.baseUrl.trim().trimEnd('/') + "/models")
+                .get()
+                .header("Accept", "application/json")
+        } catch (e: IllegalArgumentException) {
+            throw AiException(AiErrorKind.NOT_FOUND)
+        }
+        if (config.apiKey.isNotBlank()) {
+            try {
+                builder.header("Authorization", "Bearer ${config.apiKey.trim()}")
+            } catch (e: IllegalArgumentException) {
+                throw AiException(AiErrorKind.AUTH)
+            }
+        }
+        return builder.build()
+    }
+
+    /** 响应里 `data` 数组每一项的 `id`。读不出来算服务商出错 */
+    private fun modelsOf(body: String): List<String> {
+        val root = runCatching { json.parseToJsonElement(body).jsonObject }.getOrNull() ?: throw AiException(AiErrorKind.SERVER)
+        val data = root["data"] as? JsonArray ?: throw AiException(AiErrorKind.SERVER)
+        return data.mapNotNull { item ->
+            ((item as? JsonObject)?.get("id") as? JsonPrimitive)?.takeIf { it.isString }?.content?.trim()?.takeIf { it.isNotEmpty() }
+        }.distinct()
+    }
 
     private fun http(request: ChatRequest, config: ProviderConfig, stream: Boolean): Request {
         val messages = buildJsonArray {

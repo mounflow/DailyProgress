@@ -7,6 +7,7 @@ import com.dailyprogress.app.ai.model.ProviderConfig
 import com.dailyprogress.app.domain.model.AiProvider
 import com.dailyprogress.app.domain.model.ProviderPreset
 import com.dailyprogress.app.domain.repository.AiConfigRepository
+import com.dailyprogress.app.domain.usecase.ai.FetchModels
 import com.dailyprogress.app.domain.usecase.ai.TestConnection
 import com.dailyprogress.app.domain.usecase.settings.ProviderField
 import com.dailyprogress.app.domain.usecase.settings.ProviderForm
@@ -37,12 +38,16 @@ data class ProviderEditorUiState(
     val testFailed: Boolean = false,
     val confirmDelete: Boolean = false,
     val done: Boolean = false,
+    val fetchingModels: Boolean = false,      // 正在向服务商要模型列表
+    val fetchedModels: List<String>? = null,  // 服务商给的模型列表（弹层开着时不为空）
+    val modelsProblem: String? = null,        // 获取模型列表没成的一句红字（文案里不用“失败”）
 )
 
 class ProviderEditorViewModel(
     providerId: Long?,
     private val config: AiConfigRepository,
     private val test: TestConnection,
+    private val fetchModels: FetchModels,
     private val clock: Clock,
 ) : ViewModel() {
     /** 小于 1 的 id 当作没有这一家 */
@@ -76,7 +81,7 @@ class ProviderEditorViewModel(
         }
     }
 
-    private fun edit(change: (ProviderForm) -> ProviderForm) = _uiState.update { it.copy(form = change(it.form)) }
+    private fun edit(change: (ProviderForm) -> ProviderForm) = _uiState.update { it.copy(form = change(it.form), modelsProblem = null) }
 
     fun onPreset(preset: ProviderPreset) = edit { ProviderForms.choosePreset(it, preset) }
     fun onNameChange(text: String) = edit { it.copy(name = text) }
@@ -114,6 +119,47 @@ class ProviderEditorViewModel(
             _uiState.update { it.copy(testing = false, testResult = text, testFailed = failed) }
         }
     }
+
+    /**
+     * “获取模型列表”：用表单现在的地址和密钥问服务商现在能用哪些模型，放进弹层让用户点选。
+     * 密钥用新填的，没填就是用库里存的（已有的那家）。地址不合格、密钥没填都不发请求。
+     */
+    fun fetchModels() {
+        val state = _uiState.value
+        val form = state.form
+        if (state.loading || state.testing || state.fetchingModels) return
+        if (!ProviderForm.isHttps(form.baseUrl)) {
+            _uiState.update { it.copy(modelsProblem = "Base URL 必须以 https:// 开头") }
+            return
+        }
+        if (form.apiKey.isBlank() && (form.isNew || !form.storedKeyUsable)) {
+            _uiState.update { it.copy(modelsProblem = "请填写 API Key") }
+            return
+        }
+        _uiState.update { it.copy(fetchingModels = true, modelsProblem = null) }
+        viewModelScope.launch {
+            try {
+                // 表单合格而密钥框是空的，只会是已有的一家：id 一定有；库里存的密钥刚刚读不出来了就和表单说的一样
+                val key = form.apiKey.trim().ifEmpty { config.storedKey(requireNotNull(id)) }
+                if (key == null) {
+                    _uiState.update { it.copy(fetchingModels = false, modelsProblem = "请填写 API Key") }
+                    return@launch
+                }
+                val found = fetchModels.fetch(ProviderConfig(form.baseUrl.trim(), key, form.defaultModel ?: form.models.firstOrNull().orEmpty()))
+                _uiState.update {
+                    if (found.isEmpty()) it.copy(fetchingModels = false, modelsProblem = "服务商没有返回模型")
+                    else it.copy(fetchingModels = false, fetchedModels = found)
+                }
+            } catch (e: AiException) {
+                _uiState.update { it.copy(fetchingModels = false, modelsProblem = AiErrorText.short(e.kind)) }
+            }
+        }
+    }
+
+    /** 弹层里点了一个模型：加进表单（已经有了的不会重复加）；弹层不关，可以接着加 */
+    fun addFetchedModel(model: String) = _uiState.update { it.copy(form = ProviderForms.addModel(it.form, model)) }
+
+    fun closeFetchedModels() = _uiState.update { it.copy(fetchedModels = null) }
 
     /** 存下来：密钥框是空的就是不改密钥。存好了回上一页 */
     fun save() {

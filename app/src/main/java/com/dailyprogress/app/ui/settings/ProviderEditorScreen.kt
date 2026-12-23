@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dailyprogress.app.domain.model.ProviderPreset
 import com.dailyprogress.app.domain.usecase.settings.ProviderField
+import com.dailyprogress.app.ui.components.AppBottomSheet
 import com.dailyprogress.app.ui.components.AppCard
 import com.dailyprogress.app.ui.components.AppTopBar
 import com.dailyprogress.app.ui.components.ChipButton
@@ -57,6 +58,7 @@ import com.dailyprogress.app.ui.components.ChipText
 import com.dailyprogress.app.ui.components.ConfirmDialog
 import com.dailyprogress.app.ui.components.FormRow
 import com.dailyprogress.app.ui.components.FormTextField
+import com.dailyprogress.app.ui.components.ListRow
 import com.dailyprogress.app.ui.components.PillButton
 import com.dailyprogress.app.ui.components.PillKind
 import com.dailyprogress.app.ui.components.TextAction
@@ -74,6 +76,9 @@ data class ProviderEditorActions(
     val onStartAddingModel: () -> Unit = {},
     val onAddModel: () -> Unit = {},
     val onRemoveModel: (String) -> Unit = {},
+    val onFetchModels: () -> Unit = {},
+    val onAddFetchedModel: (String) -> Unit = {},
+    val onCloseModels: () -> Unit = {},
     val onTest: () -> Unit = {},
     val onSave: () -> Unit = {},
     val onRequestDelete: () -> Unit = {},
@@ -100,6 +105,9 @@ fun ProviderEditorScreen(viewModel: ProviderEditorViewModel, onBack: () -> Unit,
             onStartAddingModel = viewModel::startAddingModel,
             onAddModel = viewModel::addModel,
             onRemoveModel = viewModel::removeModel,
+            onFetchModels = viewModel::fetchModels,
+            onAddFetchedModel = viewModel::addFetchedModel,
+            onCloseModels = viewModel::closeFetchedModels,
             onTest = viewModel::test,
             onSave = viewModel::save,
             onRequestDelete = viewModel::requestDelete,
@@ -190,6 +198,15 @@ fun ProviderEditorContent(state: ProviderEditorUiState, actions: ProviderEditorA
                             Spacer(Modifier.width(4.dp))
                             Text("添加模型", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.W700), color = MaterialTheme.colorScheme.primary)
                         }
+                        if (state.fetchingModels) {
+                            Box(Modifier.height(48.dp).padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
+                                Text("正在获取…", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        } else {
+                            ChipButton(selected = false, onClick = actions.onFetchModels, modifier = Modifier.testTag("provider-fetch-models")) {
+                                Text("获取模型列表", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.W700), color = MaterialTheme.colorScheme.primary)
+                            }
+                        }
                     }
                     if (state.addingModel) {
                         Spacer(Modifier.height(10.dp))
@@ -197,6 +214,10 @@ fun ProviderEditorContent(state: ProviderEditorUiState, actions: ProviderEditorA
                             FormTextField(state.newModel, actions.onNewModelChange, Modifier.weight(1f).testTag("provider-model-input"), placeholder = "模型名")
                             PillButton("添加", actions.onAddModel, Modifier.testTag("provider-model-add"), enabled = state.newModel.isNotBlank())
                         }
+                    }
+                    state.modelsProblem?.let { text ->
+                        Spacer(Modifier.height(6.dp))
+                        Text(text, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("provider-models-problem"))
                     }
                     ProblemLine(ProviderField.MODELS, problems)
                 }
@@ -227,6 +248,20 @@ fun ProviderEditorContent(state: ProviderEditorUiState, actions: ProviderEditorA
             title = "删除这个服务商？", text = "删除后不能恢复。", confirmLabel = "删除",
             onConfirm = actions.onDelete, onDismiss = actions.onCancelDelete, destructive = true,
         )
+    }
+    state.fetchedModels?.let { list ->
+        AppBottomSheet("服务商的模型", actions.onCloseModels, titleTag = "provider-models-sheet-title") {
+            list.forEach { model ->
+                val added = model in form.models
+                ListRow(
+                    title = model,
+                    modifier = Modifier.testTag("provider-fetched-$model"),
+                    enabled = !added,
+                    onClick = { actions.onAddFetchedModel(model) },
+                    trailing = if (added) ({ Text("已添加", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary) }) else null,
+                )
+            }
+        }
     }
 }
 

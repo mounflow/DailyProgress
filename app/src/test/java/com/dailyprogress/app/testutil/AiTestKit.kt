@@ -47,6 +47,12 @@ class FakeAiService : AiService {
     /** 设了以后“测试连接”走这里（想让它一直等着的时候用） */
     var pingOverride: (suspend () -> Duration)? = null
 
+    /** “获取模型列表”回哪些、要不要出错、每次问的时候用的配置 */
+    var models: List<String> = listOf("m1", "m2")
+    var modelsError: AiException? = null
+    var modelsOverride: (suspend () -> List<String>)? = null
+    val modelCalls = mutableListOf<ProviderConfig>()
+
     /** 正在等着的请求数 */
     val hanging = MutableStateFlow(0)
 
@@ -98,6 +104,13 @@ class FakeAiService : AiService {
         failed?.let { throw it.error }
         if (text.isEmpty()) throw AiException(AiErrorKind.EMPTY)
         return text.toString()
+    }
+
+    override suspend fun listModels(config: ProviderConfig): List<String> {
+        modelCalls += config
+        modelsOverride?.let { return it() }
+        modelsError?.let { throw it }
+        return models
     }
 
     override suspend fun ping(config: ProviderConfig): Duration {

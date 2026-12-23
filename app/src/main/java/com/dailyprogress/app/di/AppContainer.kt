@@ -50,6 +50,7 @@ import com.dailyprogress.app.domain.usecase.ai.SaveArtifact
 import com.dailyprogress.app.domain.usecase.ai.ConversationStart
 import com.dailyprogress.app.domain.usecase.ai.StartConversation
 import com.dailyprogress.app.domain.usecase.ai.SuggestPlan
+import com.dailyprogress.app.domain.usecase.ai.FetchModels
 import com.dailyprogress.app.domain.usecase.ai.TestConnection
 import com.dailyprogress.app.domain.usecase.workspace.TrashUseCases
 import com.dailyprogress.app.ui.plans.PlanAssistViewModel
@@ -138,7 +139,7 @@ class AppContainer(
     fun chatViewModel(conversationId: Long?, start: ConversationStart?): ChatViewModel =
         ChatViewModel(conversationId, start, chatUseCases, startConversation, saveArtifact, attachmentSource, aiConfigRepository, clock)
     fun chatHistoryViewModel(): ChatHistoryViewModel = ChatHistoryViewModel(conversationRepository, clock)
-    fun providerEditorViewModel(providerId: Long?): ProviderEditorViewModel = ProviderEditorViewModel(providerId, aiConfigRepository, testConnection, clock)
+    fun providerEditorViewModel(providerId: Long?): ProviderEditorViewModel = ProviderEditorViewModel(providerId, aiConfigRepository, testConnection, fetchModels, clock)
     fun artifactViewModel(artifactId: Long): ArtifactViewModel = ArtifactViewModel(artifactId, observeArtifactDetail, artifactRepository, clock)
     fun artifactEditorViewModel(artifactId: Long): ArtifactEditorViewModel = ArtifactEditorViewModel(artifactId, artifactRepository, clock)
 
@@ -154,6 +155,7 @@ class AppContainer(
     val planSuggestionSlot = PlanSuggestionSlot()
     fun planAssistViewModel(): PlanAssistViewModel = PlanAssistViewModel(aiConfigRepository, suggestPlan, planSuggestionSlot, clock)
     val testConnection = TestConnection(aiService)
+    val fetchModels = FetchModels(aiService)
 
     /** 应用一启动就要做、又不该挡着界面的事在这里跑。一个任务出错不带塌别的任务 */
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)

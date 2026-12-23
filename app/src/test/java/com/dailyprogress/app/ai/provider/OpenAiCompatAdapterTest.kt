@@ -273,4 +273,56 @@ class OpenAiCompatAdapterTest {
         }
         assertEquals(AiErrorKind.AUTH, e.kind)
     }
+
+    @Test fun `models come from the models endpoint with the bearer token`() {
+        server.enqueue(reply(200, """{"object":"list","data":[{"id":"deepseek-flash","object":"model"},{"id":"deepseek-v4-pro"},{"id":" "},{"id":"deepseek-flash"},{"name":"no id"}]}"""))
+        val ids = runBlocking { OpenAiCompatAdapter(timeouts = short).listModels(config(path = "/v1/")) }
+        assertEquals(listOf("deepseek-flash", "deepseek-v4-pro"), ids)
+        val recorded = server.takeRequest()
+        assertEquals("GET", recorded.method)
+        assertEquals("/v1/models", recorded.target)
+        assertEquals("Bearer sk-test-abc", recorded.headers["Authorization"])
+    }
+
+    @Test fun `a model list that fails is reported like any other failure`() {
+        server.enqueue(reply(401, """{"error":{"message":"bad key"}}"""))
+        val e = try {
+            runBlocking { OpenAiCompatAdapter(timeouts = short).listModels(config()) }
+            throw AssertionError("应该出错")
+        } catch (e: AiException) {
+            e
+        }
+        assertEquals(AiErrorKind.AUTH, e.kind)
+    }
+
+    @Test fun `a model list that is not a list is a server problem`() {
+        for (body in listOf("not json", """{"data":"x"}""", """{"object":"list"}""")) {
+            server.enqueue(reply(200, body))
+            val e = try {
+                runBlocking { OpenAiCompatAdapter(timeouts = short).listModels(config()) }
+                throw AssertionError("应该出错：$body")
+            } catch (e: AiException) {
+                e
+            }
+            assertEquals(body, AiErrorKind.SERVER, e.kind)
+        }
+    }
+
+    @Test fun `a malformed base url or key is reported when listing models too`() {
+        val adapter = OpenAiCompatAdapter(timeouts = short)
+        val bad = try {
+            runBlocking { adapter.listModels(ProviderConfig("https://a b/v1", "sk-test-abc", "m1")) }
+            throw AssertionError("应该出错")
+        } catch (e: AiException) {
+            e
+        }
+        assertEquals(AiErrorKind.NOT_FOUND, bad.kind)
+        val key = try {
+            runBlocking { adapter.listModels(ProviderConfig(server.url("/v1").toString(), "sk-test\nX-Evil: 1", "m1")) }
+            throw AssertionError("应该出错")
+        } catch (e: AiException) {
+            e
+        }
+        assertEquals(AiErrorKind.AUTH, key.kind)
+    }
 }

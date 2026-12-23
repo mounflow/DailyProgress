@@ -37,6 +37,8 @@ class AiServiceImplTest {
                 }
             }
         }
+
+        override suspend fun listModels(config: ProviderConfig): List<String> = error("用不到")
     }
 
     private val config = ProviderConfig("https://ai.example/v1", "sk-test-xyz", "m1")

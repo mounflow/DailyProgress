@@ -31,8 +31,8 @@ data class ProviderForm(
     /** 地址正好是哪一家的预设（末尾多一个斜杠、首尾的空白都不算） */
     val preset: ProviderPreset? get() = ProviderPreset.entries.firstOrNull { it.baseUrl == baseUrl.trim().trimEnd('/') }
 
-    private companion object {
-        const val HTTPS = "https://"
+    companion object {
+        private const val HTTPS = "https://"
         val HOST_LABEL = Regex("^[\\p{L}\\p{N}]([\\p{L}\\p{N}-]*[\\p{L}\\p{N}])?$")
         val IPV6 = Regex("^\\[[0-9A-Fa-f:.]+]$")
 

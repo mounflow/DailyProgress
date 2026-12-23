@@ -16,6 +16,7 @@ import com.dailyprogress.app.testutil.MainDispatcherRule
 import com.dailyprogress.app.testutil.MutableClock
 import com.dailyprogress.app.testutil.createAiContainer
 import com.dailyprogress.app.testutil.testDataStore
+import com.dailyprogress.app.ui.ai.AiErrorText
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
@@ -56,7 +57,7 @@ class ProviderEditorViewModelTest {
         container = createAiContainer(clock, ai, withProvider)
     }
 
-    private fun vm(id: Long?) = ProviderEditorViewModel(id, container.aiConfigRepository, container.testConnection, clock)
+    private fun vm(id: Long?) = ProviderEditorViewModel(id, container.aiConfigRepository, container.testConnection, container.fetchModels, clock)
 
     /** 填好一张能存的新表单：预设 DeepSeek、一个密钥、一个模型 */
     private fun filled(vm: ProviderEditorViewModel) {
@@ -112,7 +113,7 @@ class ProviderEditorViewModelTest {
         try {
             val otherKey = KeyProvider { SecretKeySpec(ByteArray(32) { 7 }, "AES") }
             val restored = AiConfigRepositoryImpl(container.database.aiDao(), ApiKeyCipher(otherKey), store.store, Dispatchers.Unconfined, clock)
-            val broken = ProviderEditorViewModel(1, restored, container.testConnection, clock)
+            val broken = ProviderEditorViewModel(1, restored, container.testConnection, container.fetchModels, clock)
             val shown = await(broken.uiState) { !it.loading }
             assertEquals(state.form.copy(storedKeyUsable = false), shown.form)
             assertEquals(listOf(ProviderField.API_KEY to "请填写 API Key"), shown.form.problems())
@@ -297,5 +298,74 @@ class ProviderEditorViewModelTest {
         vm.save()
         settle()
         assertEquals(1, providers().size)
+    }
+
+    @Test fun `models are fetched from the provider and added to the form`() = runTest(main.dispatcher) {
+        ready(withProvider = false)
+        val vm = vm(null)
+        filled(vm)
+        ai.models = listOf("deepseek-flash", "deepseek-v4-pro")
+        vm.fetchModels()
+        assertTrue("点了马上在获取中", vm.uiState.value.fetchingModels)
+        vm.fetchModels()                                    // 连点只发一次
+        val found = await(vm.uiState) { it.fetchedModels != null }
+        assertEquals(listOf("deepseek-flash", "deepseek-v4-pro"), found.fetchedModels)
+        assertFalse(found.fetchingModels)
+        assertNull(found.modelsProblem)
+        assertEquals(1, ai.modelCalls.size)
+        val asked = ai.modelCalls.single()
+        assertEquals("https://api.deepseek.com", asked.baseUrl)
+        assertEquals("sk-test-abc", asked.apiKey)
+        // 弹层里点一个就加进表单；已有的不重复加；默认模型不变
+        vm.addFetchedModel("deepseek-v4-pro")
+        vm.addFetchedModel("deepseek-chat")
+        assertEquals(listOf("deepseek-chat", "deepseek-v4-pro"), vm.uiState.value.form.models)
+        assertEquals("deepseek-chat", vm.uiState.value.form.defaultModel)
+        vm.closeFetchedModels()
+        assertNull(vm.uiState.value.fetchedModels)
+    }
+
+    @Test fun `fetching models without a good address or key explains what is missing`() = runTest(main.dispatcher) {
+        ready(withProvider = false)
+        val vm = vm(null)
+        vm.fetchModels()
+        assertEquals("Base URL 必须以 https:// 开头", vm.uiState.value.modelsProblem)
+        assertTrue(ai.modelCalls.isEmpty())
+        // 地址有了、密钥没填
+        vm.onPreset(ProviderPreset.DEEPSEEK)
+        assertNull("改了表单，红字收起来", vm.uiState.value.modelsProblem)
+        vm.fetchModels()
+        assertEquals("请填写 API Key", vm.uiState.value.modelsProblem)
+        // 只有 http 的不行
+        vm.onBaseUrlChange("http://a.example/v1")
+        vm.onKeyChange("sk-test-abc")
+        assertNull(vm.uiState.value.modelsProblem)
+        vm.fetchModels()
+        assertEquals("Base URL 必须以 https:// 开头", vm.uiState.value.modelsProblem)
+        assertTrue(ai.modelCalls.isEmpty())
+        assertFalse(vm.uiState.value.fetchingModels)
+        assertNull(vm.uiState.value.fetchedModels)
+    }
+
+    @Test fun `an existing provider fetches models with its stored key`() = runTest(main.dispatcher) {
+        ready()
+        val stored = providers().single()
+        ai.modelsError = AiException(AiErrorKind.NETWORK)
+        val vm = vm(stored.id)
+        await(vm.uiState) { !it.loading }
+        vm.fetchModels()
+        val failed = await(vm.uiState) { it.modelsProblem != null }
+        assertEquals(AiErrorText.short(AiErrorKind.NETWORK), failed.modelsProblem)
+        assertFalse(failed.fetchingModels)
+        assertNull(failed.fetchedModels)
+        assertEquals("sk-test-123", ai.modelCalls.single().apiKey)
+        assertEquals("https://ai.example/v1", ai.modelCalls.single().baseUrl)
+        // 服务商一个模型都没有：说一声，不开弹层
+        ai.modelsError = null
+        ai.models = emptyList()
+        vm.fetchModels()
+        val empty = await(vm.uiState) { it.modelsProblem == "服务商没有返回模型" }
+        assertNull(empty.fetchedModels)
+        assertFalse(empty.fetchingModels)
     }
 }

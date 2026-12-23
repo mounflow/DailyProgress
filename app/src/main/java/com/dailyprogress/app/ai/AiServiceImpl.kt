@@ -52,6 +52,8 @@ class AiServiceImpl(private val adapter: ProviderAdapter) : AiService {
         return text.toString()
     }
 
+    override suspend fun listModels(config: ProviderConfig): List<String> = adapter.listModels(config)
+
     override suspend fun ping(config: ProviderConfig): Duration {
         val started = System.nanoTime()
         // 一条极短的请求：通不通、多久。回的是什么不要紧

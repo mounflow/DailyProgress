@@ -24,4 +24,7 @@ data class AiTimeouts(
 interface ProviderAdapter {
     /** 增量文本。网络、超时、服务商报错都抛 AiException；收集一取消就断开连接 */
     fun stream(request: ChatRequest, config: ProviderConfig): Flow<String>
+
+    /** 服务商现在能用的模型名（`GET {baseUrl}/models` 的 `data[].id`，去重、去空白、保持服务商的顺序）。出错抛 AiException */
+    suspend fun listModels(config: ProviderConfig): List<String>
 }

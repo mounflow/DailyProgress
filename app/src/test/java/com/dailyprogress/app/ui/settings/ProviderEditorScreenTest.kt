@@ -58,6 +58,9 @@ class ProviderEditorScreenTest {
         val keys = mutableListOf<String>()
         val newModels = mutableListOf<String>()
         val removed = mutableListOf<String>()
+        var fetchModels = 0
+        val fetchedAdded = mutableListOf<String>()
+        var closeModels = 0
     }
 
     /**
@@ -78,7 +81,9 @@ class ProviderEditorScreenTest {
             onToggleKey = { recorder.toggleKey++ },
             onNewModelChange = { recorder.newModels += it; holder.value = holder.value.copy(newModel = it) },
             onStartAddingModel = { recorder.startAdding++ }, onAddModel = { recorder.added++ },
-            onRemoveModel = { recorder.removed += it }, onTest = { recorder.test++ }, onSave = { recorder.save++ },
+            onRemoveModel = { recorder.removed += it },
+            onFetchModels = { recorder.fetchModels++ }, onAddFetchedModel = { recorder.fetchedAdded += it },
+            onCloseModels = { recorder.closeModels++ }, onTest = { recorder.test++ }, onSave = { recorder.save++ },
             onRequestDelete = { recorder.requestDelete++ }, onCancelDelete = { recorder.cancelDelete++ }, onDelete = { recorder.delete++ },
         )
     }
@@ -268,5 +273,26 @@ class ProviderEditorScreenTest {
         compose.onNodeWithTag("provider-error-API_KEY").assertIsDisplayed()
         compose.onNodeWithText("已保存，不改动就留空").assertDoesNotExist()
         compose.onNodeWithTag("provider-save").assertIsNotEnabled()
+    }
+
+    @Test fun `models offered by the provider can be fetched and added from a sheet`() {
+        val page = Shown(valid()).also { show(it) }
+        compose.onNodeWithTag("provider-fetch-models").assertIsDisplayed().performClick()
+        assertEquals(1, page.recorder.fetchModels)
+        // 正在获取：按钮换成一句话
+        page.set(page.state.copy(fetchingModels = true))
+        compose.onNodeWithText("正在获取…").assertIsDisplayed()
+        compose.onNodeWithTag("provider-fetch-models").assertDoesNotExist()
+        // 没成：红字在模型那一行下面
+        page.set(page.state.copy(fetchingModels = false, modelsProblem = "网络连接失败"))
+        compose.onNodeWithTag("provider-models-problem").assertTextEquals("网络连接失败")
+        // 拿到了：弹层里列出服务商的模型；表单里已经有的标“已添加”、点不动，别的点一下加进来
+        page.set(page.state.copy(modelsProblem = null, fetchedModels = listOf("deepseek-chat", "deepseek-v4-pro")))
+        compose.onNodeWithTag("provider-models-sheet-title").assertTextEquals("服务商的模型")
+        compose.onNodeWithTag("provider-fetched-deepseek-chat").assertIsDisplayed().assertIsNotEnabled().performClick()
+        assertTrue(page.recorder.fetchedAdded.isEmpty())
+        compose.onNodeWithTag("provider-fetched-deepseek-v4-pro").assertIsEnabled().performClick()
+        assertEquals(listOf("deepseek-v4-pro"), page.recorder.fetchedAdded)
+        compose.onNodeWithText("已添加").assertIsDisplayed()
     }
 }

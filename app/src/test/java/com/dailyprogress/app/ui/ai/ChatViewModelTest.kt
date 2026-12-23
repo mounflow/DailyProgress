@@ -879,6 +879,7 @@ class ChatViewModelTest {
             }
             override suspend fun completeText(request: AiRequest, config: ProviderConfig): String = error("用不到")
             override suspend fun ping(config: ProviderConfig): Duration = error("用不到")
+            override suspend fun listModels(config: ProviderConfig): List<String> = error("用不到")
         }
         val chats = ChatUseCases(container.conversationRepository, container.aiConfigRepository, container.attachmentSource, vanishing, clock)
         val vm = ChatViewModel(id, null, chats, container.startConversation, container.saveArtifact, container.attachmentSource, container.aiConfigRepository, clock)
