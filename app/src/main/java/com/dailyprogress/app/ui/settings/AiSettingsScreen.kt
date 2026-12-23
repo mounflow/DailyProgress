@@ -103,12 +103,12 @@ fun AiSettingsContent(state: AiSettingsUiState, actions: AiSettingsActions) {
                 }
                 SectionTitle("哪些功能会发送哪些数据")
                 AppCard(Modifier.fillMaxWidth()) {
-                    // 标签一列最窄 68sp（跟着字体大小走：1.0 倍时连间隔 76dp，和原来一样）：四行对齐；“讨论、整理”大字时也不折行
+                    // 标签一列最窄 68sp（跟着字体大小走：1.0 倍时连间隔 76dp，和原来一样）：四行对齐；标签大字时也不折行
                     val labelMin = with(LocalDensity.current) { 68.sp.toDp() }
                     for ((what, data) in listOf(
-                        "讨论、整理" to "你选中的那几条记录",
-                        "复盘" to "那一天或那一周的完成情况",
-                        "问教练" to "只有你点“附带”选中的内容",
+                        "对话" to "全部数据概览和工具查询",
+                        "修改数据" to "仅最近7天，先经你确认",
+                        "找关键词" to "当前记录前 2000 字",
                         "制定计划" to "你输入的目标描述",
                     )) {
                         Row(Modifier.fillMaxWidth().padding(vertical = 5.dp)) {

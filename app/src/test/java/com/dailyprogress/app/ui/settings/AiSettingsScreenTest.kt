@@ -86,8 +86,8 @@ class AiSettingsScreenTest {
         compose.onNodeWithTag("ai-keyword-toggle").assertIsOn()
         compose.onNodeWithText("哪些功能会发送哪些数据").assertIsDisplayed()
         for ((what, data) in listOf(
-            "讨论、整理" to "你选中的那几条记录", "复盘" to "那一天或那一周的完成情况",
-            "问教练" to "只有你点“附带”选中的内容", "制定计划" to "你输入的目标描述",
+            "对话" to "全部数据概览和工具查询", "修改数据" to "仅最近7天，先经你确认",
+            "找关键词" to "当前记录前 2000 字", "制定计划" to "你输入的目标描述",
         )) {
             compose.onNodeWithText(what, substring = false).assertIsDisplayed()
             compose.onNodeWithText(data).assertIsDisplayed()
@@ -110,10 +110,10 @@ class AiSettingsScreenTest {
                 DailyProgressTheme { AiSettingsContent(configured(), Recorder().actions()) }
             }
         }
-        for (what in listOf("讨论、整理", "复盘", "问教练", "制定计划")) {
+        for (what in listOf("对话", "修改数据", "找关键词", "制定计划")) {
             assertTrue("$what 折行了", fitsOnOneLine(compose.onNodeWithText(what)))
         }
-        for (data in listOf("你选中的那几条记录", "那一天或那一周的完成情况", "只有你点“附带”选中的内容", "你输入的目标描述")) {
+        for (data in listOf("全部数据概览和工具查询", "仅最近7天，先经你确认", "当前记录前 2000 字", "你输入的目标描述")) {
             assertTrue("$data 折行了", fitsOnOneLine(compose.onNodeWithText(data)))
         }
     }
