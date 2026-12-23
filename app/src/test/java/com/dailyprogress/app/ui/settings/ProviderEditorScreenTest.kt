@@ -59,6 +59,7 @@ class ProviderEditorScreenTest {
         val newModels = mutableListOf<String>()
         val removed = mutableListOf<String>()
         var fetchModels = 0
+        val selectedDefault = mutableListOf<String>()
         val fetchedAdded = mutableListOf<String>()
         var closeModels = 0
     }
@@ -82,6 +83,7 @@ class ProviderEditorScreenTest {
             onNewModelChange = { recorder.newModels += it; holder.value = holder.value.copy(newModel = it) },
             onStartAddingModel = { recorder.startAdding++ }, onAddModel = { recorder.added++ },
             onRemoveModel = { recorder.removed += it },
+            onSelectDefaultModel = { recorder.selectedDefault += it },
             onFetchModels = { recorder.fetchModels++ }, onAddFetchedModel = { recorder.fetchedAdded += it },
             onCloseModels = { recorder.closeModels++ }, onTest = { recorder.test++ }, onSave = { recorder.save++ },
             onRequestDelete = { recorder.requestDelete++ }, onCancelDelete = { recorder.cancelDelete++ }, onDelete = { recorder.delete++ },
@@ -294,5 +296,26 @@ class ProviderEditorScreenTest {
         compose.onNodeWithTag("provider-fetched-deepseek-v4-pro").assertIsEnabled().performClick()
         assertEquals(listOf("deepseek-v4-pro"), page.recorder.fetchedAdded)
         compose.onNodeWithText("已添加").assertIsDisplayed()
+    }
+
+    @Test fun `tapping a model chip makes it the default`() {
+        val page = Shown(valid()).also { show(it) }
+        val isDefault = SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "默认模型")
+        compose.onNodeWithTag("provider-model-deepseek-reasoner").assertIsDisplayed().assertIsEnabled().performClick()
+        assertEquals(listOf("deepseek-reasoner"), page.recorder.selectedDefault)
+        // 已经是默认的那颗再点不重复设
+        compose.onNodeWithTag("provider-model-deepseek-chat").performClick()
+        assertEquals(listOf("deepseek-reasoner"), page.recorder.selectedDefault)
+        // 整颗标签能点的地方有 48dp 高
+        val bounds = compose.onNodeWithTag("provider-model-deepseek-reasoner").getBoundsInRoot()
+        assertTrue("标签触摸区不到 48dp：$bounds", bounds.bottom - bounds.top >= 48.dp - 0.5.dp)
+        // 换了默认以后星号跟着走
+        page.set(page.state.copy(form = page.state.form.copy(defaultModel = "deepseek-reasoner")))
+        compose.onNodeWithTag("provider-model-deepseek-reasoner").assert(isDefault)
+        compose.onNodeWithTag("provider-model-deepseek-chat").assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.StateDescription))
+        // 点移除的叉还是只移除，不当成设为默认
+        compose.onNodeWithTag("provider-model-remove-deepseek-chat").performClick()
+        assertEquals(listOf("deepseek-chat"), page.recorder.removed)
+        assertEquals(listOf("deepseek-reasoner"), page.recorder.selectedDefault)
     }
 }

@@ -113,4 +113,10 @@ class ProviderFormTest {
         )
         for (url in right) assertEquals(url, emptyList<Pair<ProviderField, String>>(), baseUrl(url))
     }
+
+    @Test fun `a model in the list can be made the default, one that is not is ignored`() {
+        val form = ProviderForm(name = "甲", baseUrl = "https://a.example/v1", apiKey = "sk-test-1", models = listOf("m1", "m2"), defaultModel = "m1")
+        assertEquals("m2", ProviderForms.setDefaultModel(form, "m2").defaultModel)
+        assertEquals(form, ProviderForms.setDefaultModel(form, "m3"))
+    }
 }

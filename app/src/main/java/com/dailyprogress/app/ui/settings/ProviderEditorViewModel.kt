@@ -95,6 +95,9 @@ class ProviderEditorViewModel(
     fun addModel() = _uiState.update { it.copy(form = ProviderForms.addModel(it.form, it.newModel), newModel = "") }
     fun removeModel(model: String) = edit { ProviderForms.removeModel(it, model) }
 
+    /** 点一个模型标签把它设为默认模型（测试连接和初始当前模型用它） */
+    fun selectDefaultModel(model: String) = edit { ProviderForms.setDefaultModel(it, model) }
+
     /** “测试连接”：用表单现在的值发一条极短的请求。密钥用新填的，没填就是库里存的；模型是默认模型 */
     fun test() {
         val state = _uiState.value

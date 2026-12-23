@@ -368,4 +368,22 @@ class ProviderEditorViewModelTest {
         assertNull(empty.fetchedModels)
         assertFalse(empty.fetchingModels)
     }
+
+    @Test fun `tapping a model chip makes it the default model`() = runTest(main.dispatcher) {
+        ready(withProvider = false)
+        val vm = vm(null)
+        filled(vm)
+        vm.addFetchedModel("deepseek-flash")
+        assertEquals("deepseek-chat", vm.uiState.value.form.defaultModel)
+        vm.selectDefaultModel("deepseek-flash")
+        assertEquals("deepseek-flash", vm.uiState.value.form.defaultModel)
+        assertEquals(listOf("deepseek-chat", "deepseek-flash"), vm.uiState.value.form.models)
+        // 不在列表里的不算
+        vm.selectDefaultModel("deepseek-v4-pro")
+        assertEquals("deepseek-flash", vm.uiState.value.form.defaultModel)
+        // 测试连接用的是新的默认模型
+        vm.test()
+        await(vm.uiState) { it.testResult != null }
+        assertEquals("deepseek-flash", ai.calls.last().second.model)
+    }
 }

@@ -2,6 +2,7 @@ package com.dailyprogress.app.ui.settings
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,10 +34,15 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -76,6 +82,7 @@ data class ProviderEditorActions(
     val onStartAddingModel: () -> Unit = {},
     val onAddModel: () -> Unit = {},
     val onRemoveModel: (String) -> Unit = {},
+    val onSelectDefaultModel: (String) -> Unit = {},
     val onFetchModels: () -> Unit = {},
     val onAddFetchedModel: (String) -> Unit = {},
     val onCloseModels: () -> Unit = {},
@@ -105,6 +112,7 @@ fun ProviderEditorScreen(viewModel: ProviderEditorViewModel, onBack: () -> Unit,
             onStartAddingModel = viewModel::startAddingModel,
             onAddModel = viewModel::addModel,
             onRemoveModel = viewModel::removeModel,
+            onSelectDefaultModel = viewModel::selectDefaultModel,
             onFetchModels = viewModel::fetchModels,
             onAddFetchedModel = viewModel::addFetchedModel,
             onCloseModels = viewModel::closeFetchedModels,
@@ -191,7 +199,10 @@ fun ProviderEditorContent(state: ProviderEditorUiState, actions: ProviderEditorA
                         itemVerticalAlignment = Alignment.CenterVertically,
                     ) {
                         form.models.forEach { model ->
-                            ModelChip(model, isDefault = model == form.defaultModel, onRemove = { actions.onRemoveModel(model) })
+                            ModelChip(
+                                model, isDefault = model == form.defaultModel,
+                                onRemove = { actions.onRemoveModel(model) }, onSelect = { actions.onSelectDefaultModel(model) },
+                            )
                         }
                         ChipButton(selected = false, onClick = actions.onStartAddingModel, modifier = Modifier.testTag("provider-add-model")) {
                             Icon(Icons.Filled.Add, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
@@ -282,14 +293,26 @@ private fun Note(text: String) {
     Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
-/** 一个模型的小标签：默认模型是浅绿底、前面一颗星（读屏读作“默认模型”）；右边的叉移除它 */
+/**
+ * 一个模型的小标签：默认模型是浅绿底、前面一颗星（读屏读作“默认模型”）；点一下不是默认的标签把它设为默认模型；
+ * 右边的叉移除它。标签画出来 36dp 高，能点的地方上下各伸出 6dp（48dp 高）。
+ */
 @Composable
-private fun ModelChip(model: String, isDefault: Boolean, onRemove: () -> Unit) {
+private fun ModelChip(model: String, isDefault: Boolean, onRemove: () -> Unit, onSelect: () -> Unit) {
     val app = MaterialTheme.appColors
     val content = if (isDefault) app.onTint else MaterialTheme.colorScheme.onSurface
+    val hit = remember { MutableInteractionSource() }
     // 底色按圆形裁，标签里的东西不裁：叉的触摸区要伸出标签上下各 6dp
     Row(
-        Modifier.height(36.dp).background(if (isDefault) app.tint else app.track, CircleShape)
+        Modifier.height(48.dp)
+            .drawBehind {
+                val h = 36.dp.toPx()
+                drawRoundRect(
+                    color = if (isDefault) app.tint else app.track,
+                    topLeft = Offset(0f, (size.height - h) / 2), size = Size(size.width, h), cornerRadius = CornerRadius(h / 2),
+                )
+            }
+            .clickable(interactionSource = hit, indication = null, enabled = !isDefault, onClickLabel = "设为默认模型", onClick = onSelect)
             .semantics(mergeDescendants = true) { if (isDefault) stateDescription = DEFAULT }
             .testTag("provider-model-$model"),
         verticalAlignment = Alignment.CenterVertically,

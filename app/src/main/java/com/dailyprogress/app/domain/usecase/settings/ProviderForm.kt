@@ -96,6 +96,10 @@ object ProviderForms {
         return form.copy(models = models, defaultModel = form.defaultModel?.takeIf { it in models } ?: clean)
     }
 
+    /** 把已在列表里的一个模型设为默认模型；不在列表里的不动 */
+    fun setDefaultModel(form: ProviderForm, name: String): ProviderForm =
+        if (name in form.models) form.copy(defaultModel = name) else form
+
     /** 删掉的是默认模型时，剩下的第一个当默认；删光了就没有默认模型 */
     fun removeModel(form: ProviderForm, name: String): ProviderForm {
         val left = form.models - name
