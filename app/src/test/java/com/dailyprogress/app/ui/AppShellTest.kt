@@ -96,7 +96,7 @@ class AppShellTest {
         compose.onNodeWithContentDescription("返回").performClick()
         compose.onNodeWithTag("settings-about").performClick()
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("page-about").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText("日拱一卒").assertIsDisplayed()
+        compose.onNodeWithText("日拱一足").assertIsDisplayed()
         compose.onNodeWithContentDescription("返回").performClick()
         compose.onNodeWithTag("page-settings").assertIsDisplayed()
         compose.onNodeWithTag("tab-today").assertDoesNotExist()

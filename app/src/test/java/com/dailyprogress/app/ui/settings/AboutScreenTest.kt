@@ -27,7 +27,7 @@ class AboutScreenTest {
         compose.setContent { DailyProgressTheme { AboutContent(onBack = { back++ }) } }
         compose.onNodeWithTag("page-about").assertExists()
         compose.onNodeWithText("关于").assertIsDisplayed()
-        compose.onNodeWithText("日拱一卒").assertIsDisplayed()
+        compose.onNodeWithText("日拱一足").assertIsDisplayed()
         val version = compose.onNodeWithTag("about-version").fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.Text].single().text
         assertTrue(version, Regex("版本 \\d+\\.\\d+\\.\\d+").matches(version))
         compose.onNodeWithText("数据全部保存在本机。只有你使用 AI 功能时，才会把你选中的内容发给你配置的服务商。").assertIsDisplayed()

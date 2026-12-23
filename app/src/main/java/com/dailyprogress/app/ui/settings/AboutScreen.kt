@@ -33,7 +33,7 @@ fun AboutContent(modifier: Modifier = Modifier, onBack: () -> Unit = {}) {
         Column(Modifier.fillMaxSize().padding(padding).padding(Dimens.pagePadding)) {
             AppCard(Modifier.fillMaxWidth()) {
                 val scheme = MaterialTheme.colorScheme
-                Text("日拱一卒", style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.W700), color = scheme.onSurface)
+                Text("日拱一足", style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.W700), color = scheme.onSurface)
                 Spacer(Modifier.height(4.dp))
                 Text("版本 ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, modifier = Modifier.testTag("about-version"))
                 Spacer(Modifier.height(14.dp))

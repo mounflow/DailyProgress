@@ -87,8 +87,8 @@ fun DataScreen(viewModel: DataViewModel, onBack: () -> Unit, onOpenTrash: () -> 
         state,
         DataActions(
             onBack = onBack,
-            onExportJson = { createJson.launch("日拱一卒-备份-${LocalDate.now()}.json") },
-            onExportMarkdown = { createZip.launch("日拱一卒-工作区-${LocalDate.now()}.zip") },
+            onExportJson = { createJson.launch("日拱一足-备份-${LocalDate.now()}.json") },
+            onExportMarkdown = { createZip.launch("日拱一足-工作区-${LocalDate.now()}.zip") },
             onImport = { openDocument.launch(arrayOf(JSON, "text/plain", "application/octet-stream", "text/*")) },
             onOpenTrash = onOpenTrash,
             onCancelImport = viewModel::cancelImport,

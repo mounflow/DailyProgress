@@ -52,7 +52,7 @@ private fun MutableList<String>.checkNumbers(config: BackupConfig) {
  * 返回说人话的问题清单；空的就是合格。只看文件本身，不碰数据库。
  */
 fun BackupData.problems(): List<String> = buildList {
-    if (app != BackupData.APP) add("不是日拱一卒的备份文件（应用标识是“$app”，应该是 ${BackupData.APP}）")
+    if (app != BackupData.APP) add("不是日拱一足的备份文件（应用标识是“$app”，应该是 ${BackupData.APP}）")
     if (schemaVersion != BackupData.SCHEMA_VERSION) add("这个版本的备份文件（版本 $schemaVersion）现在这个 App 读不了")
 
     checkIds("计划", plans.map { it.id })
