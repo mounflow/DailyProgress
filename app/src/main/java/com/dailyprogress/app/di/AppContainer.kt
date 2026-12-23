@@ -44,6 +44,7 @@ import com.dailyprogress.app.domain.usecase.today.ObserveDay
 import com.dailyprogress.app.domain.usecase.today.RecordProgress
 import com.dailyprogress.app.domain.usecase.ai.AttachmentSource
 import com.dailyprogress.app.domain.usecase.ai.ChatUseCases
+import com.dailyprogress.app.domain.usecase.ai.DataEngine
 import com.dailyprogress.app.domain.usecase.ai.ExtractKeywords
 import com.dailyprogress.app.domain.usecase.ai.RelatedKeywords
 import com.dailyprogress.app.domain.usecase.ai.SaveArtifact
@@ -145,8 +146,9 @@ class AppContainer(
 
     // AI（计划三）：附带资料从哪来、怎么开一个对话、怎么发和存、几个一次性的请求
     val attachmentSource = AttachmentSource(workspaceRepository, planRepository, taskRepository, clock, computeDispatcher)
+    val dataEngine = DataEngine(workspaceRepository, planRepository, taskRepository, progressRepository, artifactRepository, clock)
     val startConversation = StartConversation(conversationRepository, workspaceRepository, clock)
-    val chatUseCases = ChatUseCases(conversationRepository, aiConfigRepository, attachmentSource, aiService, clock)
+    val chatUseCases = ChatUseCases(conversationRepository, aiConfigRepository, attachmentSource, aiService, clock, dataEngine)
     val saveArtifact = SaveArtifact(artifactRepository, conversationRepository)
     val extractKeywords = ExtractKeywords(aiConfigRepository, aiService)
     val relatedKeywords = RelatedKeywords(aiConfigRepository, extractKeywords)

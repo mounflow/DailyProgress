@@ -7,10 +7,12 @@ import com.dailyprogress.app.data.db.toEntity
 import com.dailyprogress.app.domain.model.EntryRules
 import com.dailyprogress.app.domain.model.WorkspaceEntry
 import com.dailyprogress.app.domain.repository.WorkspaceRepository
+import com.dailyprogress.app.domain.workspace.EntryMatcher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import java.time.Clock
 import java.time.Instant
+import java.time.LocalDate
 
 class WorkspaceRepositoryImpl(private val dao: WorkspaceDao, private val clock: Clock) : WorkspaceRepository {
     override fun observeEntries(): Flow<List<WorkspaceEntry>> = dao.observeActive().map { list -> list.map { it.toDomain() } }
@@ -31,6 +33,28 @@ class WorkspaceRepositoryImpl(private val dao: WorkspaceDao, private val clock: 
             val existing = dao.get(entry.id) ?: throw IllegalArgumentException("记录不存在")
             dao.update(existing.copy(title = cleaned.title, content = cleaned.content, category = cleaned.category, tags = JsonLists.write(cleaned.tags), updatedAt = now))
             entry.id
+        }
+    }
+
+    /** SQLite LIKE 先按第一个关键词和日期筛，再用和界面一样的 EntryMatcher 核对全部关键词（不分大小写、任意字段） */
+    override suspend fun search(query: String, from: LocalDate?, to: LocalDate?, limit: Int): List<WorkspaceEntry> {
+        val zone = clock.zone
+        val fromMs = from?.atStartOfDay(zone)?.toInstant()?.toEpochMilli()
+        val toMs = to?.plusDays(1)?.atStartOfDay(zone)?.toInstant()?.toEpochMilli()
+        val word = EntryMatcher.splitQuery(query).firstOrNull()
+        val pattern = word?.let { "%" + escapeLike(it) + "%" }
+        val rows = dao.search(pattern, fromMs, toMs, (limit * 4).coerceIn(limit, 200)).map { it.toDomain() }
+        val matched = if (query.isBlank()) rows else EntryMatcher.search(rows, query, zone = zone)
+        return matched.filter { entry ->
+            val day = entry.createdAt.atZone(zone).toLocalDate()
+            (from == null || !day.isBefore(from)) && (to == null || !day.isAfter(to))
+        }.take(limit)
+    }
+
+    private fun escapeLike(word: String): String = buildString {
+        for (c in word) {
+            if (c == '\\' || c == '%' || c == '_') append('\\')
+            append(c)
         }
     }
 

@@ -3,6 +3,8 @@ package com.dailyprogress.app.ai
 import com.dailyprogress.app.ai.model.AiEvent
 import com.dailyprogress.app.ai.model.AiRequest
 import com.dailyprogress.app.ai.model.ProviderConfig
+import com.dailyprogress.app.ai.model.ToolCall
+import com.dailyprogress.app.ai.model.ToolSpec
 import kotlinx.coroutines.flow.Flow
 import java.time.Duration
 
@@ -24,4 +26,16 @@ interface AiService {
 
     /** 服务商现在能用的模型名（只读，不花 token）；出错抛 AiException */
     suspend fun listModels(config: ProviderConfig): List<String>
+
+    /**
+     * 带工具的对话：模型可以要求调用 [tools] 里的工具，执行由 [execute] 负责（结果文本回给模型），
+     * 可能来回好几轮，最后把最终回复以 Start/Delta…/Complete（或 Failed）流出来。
+     * 默认实现不支持工具，退化成普通对话。
+     */
+    fun chatWithTools(
+        request: AiRequest,
+        config: ProviderConfig,
+        tools: List<ToolSpec>,
+        execute: suspend (ToolCall) -> String,
+    ): Flow<AiEvent> = chat(request, config)
 }

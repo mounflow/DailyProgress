@@ -7,12 +7,15 @@ import com.dailyprogress.app.ai.model.AiException
 import com.dailyprogress.app.ai.model.AiMode
 import com.dailyprogress.app.ai.model.AiRequest
 import com.dailyprogress.app.ai.model.ProviderConfig
+import com.dailyprogress.app.ai.model.ToolCall
+import com.dailyprogress.app.ai.model.ToolSpec
 import com.dailyprogress.app.data.security.KeyProvider
 import com.dailyprogress.app.di.AppContainer
 import com.dailyprogress.app.domain.model.AiProvider
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import java.time.Clock
 import java.time.Duration
@@ -55,6 +58,24 @@ class FakeAiService : AiService {
 
     /** 正在等着的请求数 */
     val hanging = MutableStateFlow(0)
+
+    /** 带工具的对话走这里：能拿到工具列表和执行器，自己把事件放进 out（没设就退化成普通 chat） */
+    var toolRun: (suspend (List<ToolSpec>, suspend (ToolCall) -> String, MutableList<AiEvent>) -> Unit)? = null
+    val lastTools = mutableListOf<ToolSpec>()
+
+    override fun chatWithTools(request: AiRequest, config: ProviderConfig, tools: List<ToolSpec>, execute: suspend (ToolCall) -> String): Flow<AiEvent> = flow {
+        val run = toolRun
+        if (run == null) {
+            emitAll(chat(request, config))
+            return@flow
+        }
+        calls += request to config
+        lastTools.clear()
+        lastTools += tools
+        val out = mutableListOf<AiEvent>()
+        run(tools, execute, out)
+        out.forEach { emit(it) }
+    }
 
     override fun chat(request: AiRequest, config: ProviderConfig): Flow<AiEvent> = flow {
         calls += request to config

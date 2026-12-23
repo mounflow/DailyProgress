@@ -5,6 +5,7 @@ import com.dailyprogress.app.ai.model.AiErrorKind
 import com.dailyprogress.app.ai.model.AiEvent
 import com.dailyprogress.app.ai.model.AiException
 import com.dailyprogress.app.ai.model.AiMode
+import com.dailyprogress.app.ai.model.ToolCall
 import com.dailyprogress.app.ai.model.AiRequest
 import com.dailyprogress.app.ai.model.ContextItem
 import com.dailyprogress.app.ai.model.ProviderConfig
@@ -223,7 +224,7 @@ class ChatViewModelTest {
         ready()
         val id = entry("C语言笔记", "malloc 的用法")
         ai.text("好的，我们聊聊。")
-        val slow = ChatUseCases(SlowFirstRead(container.conversationRepository), container.aiConfigRepository, container.attachmentSource, ai, clock)
+        val slow = ChatUseCases(SlowFirstRead(container.conversationRepository), container.aiConfigRepository, container.attachmentSource, ai, clock, container.dataEngine)
         val vm = ChatViewModel(
             null, ConversationStart.Discuss(id), slow, container.startConversation, container.saveArtifact, container.attachmentSource, container.aiConfigRepository, clock,
         )
@@ -881,7 +882,7 @@ class ChatViewModelTest {
             override suspend fun ping(config: ProviderConfig): Duration = error("用不到")
             override suspend fun listModels(config: ProviderConfig): List<String> = error("用不到")
         }
-        val chats = ChatUseCases(container.conversationRepository, container.aiConfigRepository, container.attachmentSource, vanishing, clock)
+        val chats = ChatUseCases(container.conversationRepository, container.aiConfigRepository, container.attachmentSource, vanishing, clock, container.dataEngine)
         val vm = ChatViewModel(id, null, chats, container.startConversation, container.saveArtifact, container.attachmentSource, container.aiConfigRepository, clock)
         until(vm.uiState) { !it.loading }
         vm.onInputChange("问一句")
@@ -889,5 +890,41 @@ class ChatViewModelTest {
         val end = until(vm.uiState) { it.done && !it.generating }
         assertEquals("", end.streaming)
         assertNull(container.conversationRepository.observe(id).first())
+    }
+
+    @Test fun `an ai write needs the user's confirmation and a refusal changes nothing`() = runTest(main.dispatcher) {
+        ready()
+        ai.toolRun = { _, execute, out ->
+            val result = execute(ToolCall("c1", "save_entry", """{"content":"AI 写的记录"}"""))
+            out += AiEvent.Start
+            out += AiEvent.Delta(result)
+            out += AiEvent.Complete
+        }
+        val (id, _) = conversation()
+        val vm = vm(conversationId = id)
+        until(vm.uiState) { !it.loading }
+        vm.onInputChange("帮我记一下")
+        vm.send()
+        val asking = until(vm.uiState) { it.pendingConfirm != null }
+        assertTrue(asking.pendingConfirm!!.contains("AI 写的记录"))
+        assertTrue(container.workspaceRepository.observeEntries().first().isEmpty())
+        vm.declineModification()
+        val refused = until(vm.uiState) { !it.generating && it.messages.size == 2 && it.pendingConfirm == null }
+        assertTrue(refused.messages.last().content.contains("没有允许"))
+        assertTrue(container.workspaceRepository.observeEntries().first().isEmpty())
+
+        ai.toolRun = { _, execute, out ->
+            val result = execute(ToolCall("c2", "save_entry", """{"content":"AI 写的记录"}"""))
+            out += AiEvent.Start
+            out += AiEvent.Delta(result)
+            out += AiEvent.Complete
+        }
+        vm.onInputChange("还是记一下吧")
+        vm.send()
+        until(vm.uiState) { it.pendingConfirm != null }
+        vm.allowModification()
+        val allowed = until(vm.uiState) { !it.generating && it.messages.size == 4 }
+        assertTrue(allowed.messages.last().content.contains("已新建记录"))
+        assertEquals("AI 写的记录", container.workspaceRepository.observeEntries().first().single().content)
     }
 }

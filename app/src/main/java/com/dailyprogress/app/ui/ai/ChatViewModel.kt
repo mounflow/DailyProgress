@@ -25,6 +25,7 @@ import com.dailyprogress.app.domain.usecase.ai.AttachmentSource
 import com.dailyprogress.app.domain.usecase.ai.StartConversation
 import com.dailyprogress.app.model.Attachment
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
@@ -75,6 +76,8 @@ data class ChatUiState(
     val flash: String? = null,                             // “已保存为成果”，两秒后收起
     val copied: Long? = null,                              // 刚复制的回复
     val aiConfigured: Boolean = true,
+    /** AI 请求修改数据时的说明，不为空就弹确认框 */
+    val pendingConfirm: String? = null,
     val done: Boolean = false,
 )
 
@@ -101,6 +104,9 @@ class ChatViewModel(
 
     /** 同步的“正在存为成果”的闸门：连点两下存会存出两份 */
     private var saving = false
+
+    /** 正在等用户回答的“允许 AI 修改数据吗” */
+    private var confirmAnswer: CompletableDeferred<Boolean>? = null
 
     /** 正在替换的那条半截回复：重新生成的时候先不让它显示，新的来了才换上 */
     private var replacing: Long? = null
@@ -178,8 +184,19 @@ class ChatViewModel(
         val conversation = detail?.conversation ?: return
         _uiState.update { it.copy(menu = false) }
         // 正在生成的留在原来那个对话里（已经写出来的字标“生成中断”）
+        dropConfirm()
         generating?.cancel()
         viewModelScope.launch { enter(openings.startAgain(conversation), fresh = true) }
+    }
+
+    /** 确认框里的“允许”：AI 这次修改真的执行 */
+    fun allowModification() {
+        confirmAnswer?.complete(true)
+    }
+
+    /** 确认框里的“不允许”（或点外面关掉）：AI 这次修改不执行 */
+    fun declineModification() {
+        confirmAnswer?.complete(false)
     }
 
     fun openMenu() = _uiState.update { it.copy(menu = true) }
@@ -193,6 +210,7 @@ class ChatViewModel(
         if (!_uiState.value.confirmDelete) return
         _uiState.update { it.copy(confirmDelete = false) }
         // 正在生成的连接先断掉：不会再往已经删掉的对话里写字
+        dropConfirm()
         generating?.cancel()
         viewModelScope.launch {
             chats.delete(id)
@@ -361,6 +379,7 @@ class ChatViewModel(
 
     private fun watch(id: Long) {
         watching?.cancel()
+        dropConfirm()
         generating?.cancel()
         sending = false
         searchJob?.cancel()
@@ -462,10 +481,14 @@ class ChatViewModel(
         val text = StringBuilder()
         var failure: AiErrorKind? = null
         try {
-            chats.stream(send).collect { event ->
+            chats.stream(send) { description -> askConfirm(description) }.collect { event ->
                 when (event) {
                     is AiEvent.Delta -> text.append(event.text).also { _uiState.update { state -> state.copy(streaming = text.toString()) } }
                     is AiEvent.Failed -> failure = event.error.kind
+                    is AiEvent.ResetText -> {
+                        text.setLength(0)
+                        _uiState.update { state -> state.copy(streaming = "") }
+                    }
                     else -> Unit
                 }
             }
@@ -506,6 +529,26 @@ class ChatViewModel(
         _uiState.update { it.copy(generating = false, streaming = "") }
         close()
         false
+    }
+
+    /** 问用户能不能让 AI 修改数据；等回答期间确认框开着。取消或离开页面都算不允许 */
+    private suspend fun askConfirm(description: String): Boolean {
+        dropConfirm()
+        val answer = CompletableDeferred<Boolean>()
+        confirmAnswer = answer
+        _uiState.update { it.copy(pendingConfirm = description) }
+        return try {
+            answer.await()
+        } finally {
+            if (confirmAnswer === answer) confirmAnswer = null
+            _uiState.update { it.copy(pendingConfirm = null) }
+        }
+    }
+
+    private fun dropConfirm() {
+        confirmAnswer?.complete(false)
+        confirmAnswer = null
+        if (_uiState.value.pendingConfirm != null) _uiState.update { it.copy(pendingConfirm = null) }
     }
 
     private fun flash(text: String) {

@@ -39,7 +39,11 @@ object ContextBuilder {
         val first = turns.indexOfFirst { it.role == TurnRole.USER }
         if (first >= 0) {
             val prefix = buildString {
-                if (fit.hasData) append(REFERENCES).append("\n\n").append(blocks(request.context, fit.sent)).append("\n\n").append(REFERENCES_END).append("\n\n")
+                val data = buildList {
+                    if (request.dataOverview.isNotEmpty()) add(overview(request.dataOverview))
+                    if (fit.hasData) add(blocks(request.context, fit.sent))
+                }
+                if (data.isNotEmpty()) append(REFERENCES).append("\n\n").append(data.joinToString("\n\n")).append("\n\n").append(REFERENCES_END).append("\n\n")
                 if (omittedEarlier) append(OMITTED).append("\n\n")
             }
             if (prefix.isNotEmpty()) turns[first] = turns[first].copy(content = prefix + turns[first].content)
@@ -66,6 +70,13 @@ object ContextBuilder {
         lines.forEach { append(it).append('\n') }
         if (previousRate != null) append("上一周期总体完成率：").append(previousRate).append("%\n")
         append("【执行统计结束】")
+    }
+
+    /** 当前数据概览：每次请求自动带上，不占附带的记录名额，也不进附带清单 */
+    private fun overview(lines: List<String>): String = buildString {
+        append("【数据概览】\n")
+        lines.forEach { append(it).append('\n') }
+        append("【数据概览结束】")
     }
 
     private fun blocks(items: List<ContextItem>, sent: Map<Long, Sent>): String {

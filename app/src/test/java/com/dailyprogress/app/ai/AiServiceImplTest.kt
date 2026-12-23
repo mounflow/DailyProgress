@@ -52,6 +52,7 @@ class AiServiceImplTest {
             is AiEvent.Delta -> it.text
             AiEvent.Complete -> "完成"
             is AiEvent.Failed -> "出错：" + it.error.kind
+            AiEvent.ResetText -> "清空"
         }
     }
 

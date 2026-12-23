@@ -125,6 +125,8 @@ data class ChatActions(
     val onCancelSave: () -> Unit = {},
     val onConfirmSave: () -> Unit = {},
     val onDismissMenu: () -> Unit = {},
+    val onAllowModification: () -> Unit = {},
+    val onDeclineModification: () -> Unit = {},
 )
 
 @Composable
@@ -154,6 +156,8 @@ fun ChatScreen(viewModel: ChatViewModel, onBack: () -> Unit, onOpenHistory: () -
             onRetry = viewModel::retry,
             onInputChange = viewModel::onInputChange,
             onSend = viewModel::send,
+            onAllowModification = viewModel::allowModification,
+            onDeclineModification = viewModel::declineModification,
             onAttach = viewModel::openAttach,
             onRemovePending = viewModel::removePending,
             onCloseAttach = viewModel::closeAttach,
@@ -220,6 +224,19 @@ fun ChatContent(state: ChatUiState, actions: ChatActions) {
         )
     }
     if (state.manifestOpen) ManifestSheet(state.manifest, actions.onCloseManifest)
+    state.pendingConfirm?.let { description ->
+        ConfirmDialog(
+            title = "允许 AI 修改数据？",
+            text = description,
+            confirmLabel = "允许",
+            onConfirm = actions.onAllowModification,
+            onDismiss = actions.onDeclineModification,
+            dismissLabel = "不允许",
+            tag = "chat-confirm-write",
+            confirmTag = "chat-allow-write",
+            dismissTag = "chat-decline-write",
+        )
+    }
 }
 
 /**

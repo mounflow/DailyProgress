@@ -45,6 +45,7 @@ class ChatUseCases(
     private val sources: AttachmentSource,
     private val ai: AiService,
     private val clock: Clock,
+    private val data: DataEngine,
 ) {
     /** 没配置好 AI 抛 AiException(NOT_CONFIGURED)，这时什么都不写。配置好了就先把用户的话写进去，再准备请求 */
     suspend fun prepareSend(conversationId: Long, userText: String, added: List<ContextItem>): PreparedSend {
@@ -64,7 +65,7 @@ class ChatUseCases(
         val userMessageId = conversations.append(
             ChatMessage(conversationId = conversationId, role = MessageRole.USER, content = userText, attachments = plan.manifest, createdAt = clock.instant()),
         )
-        return PreparedSend(conversationId, userMessageId, request(detail, detail.messages, userText, plan.sent), ready, plan.manifest)
+        return PreparedSend(conversationId, userMessageId, request(detail, detail.messages, userText, plan.sent, data.overview()), ready, plan.manifest)
     }
 
     /** 重新生成：不重复写用户的话，用那条消息附带的资料按现在的内容再请求一次 */
@@ -74,10 +75,12 @@ class ChatUseCases(
         val at = detail.messages.indexOfFirst { it.id == userMessageId }.takeIf { it >= 0 } ?: throw IllegalArgumentException("这条消息已经不在了")
         val asked = detail.messages[at]
         val plan = plan(asked.attachments, emptyList())
-        return PreparedSend(conversationId, userMessageId, request(detail, detail.messages.take(at), asked.content, plan.sent), ready, plan.manifest)
+        return PreparedSend(conversationId, userMessageId, request(detail, detail.messages.take(at), asked.content, plan.sent, data.overview()), ready, plan.manifest)
     }
 
-    fun stream(send: PreparedSend): Flow<AiEvent> = ai.chat(send.request, send.config)
+    /** [confirm] 对 AI 要改数据时的确认：返回 true 才真的改 */
+    fun stream(send: PreparedSend, confirm: suspend (String) -> Boolean = { false }): Flow<AiEvent> =
+        ai.chatWithTools(send.request, send.config, data.tools) { call -> data.execute(call, confirm) }
 
     /** 这个对话后来的样子；删掉了是 null */
     fun observe(conversationId: Long): Flow<ConversationDetail?> = conversations.observe(conversationId)
@@ -133,9 +136,9 @@ class ChatUseCases(
     }
 
     /** 整理的类型：对话里已有的第一条用户消息里有；这是第一句时就看这一句 */
-    private fun request(detail: ConversationDetail, before: List<ChatMessage>, userText: String, items: List<ContextItem>): AiRequest {
+    private fun request(detail: ConversationDetail, before: List<ChatMessage>, userText: String, items: List<ContextItem>, overview: List<String>): AiRequest {
         val type = organizeTypeOf(detail) ?: organizeTypeOf(detail.copy(messages = listOf(ChatMessage(conversationId = detail.conversation.id, role = MessageRole.USER, content = userText, createdAt = clock.instant()))))
-        return AiRequest(modeOf(detail.conversation.kind), userText, items, historyBefore(before), type?.label)
+        return AiRequest(modeOf(detail.conversation.kind), userText, items, historyBefore(before), type?.label, overview)
     }
 
     companion object {

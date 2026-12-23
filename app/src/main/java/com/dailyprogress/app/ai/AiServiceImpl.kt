@@ -7,10 +7,16 @@ import com.dailyprogress.app.ai.model.AiException
 import com.dailyprogress.app.ai.model.AiMode
 import com.dailyprogress.app.ai.model.AiRequest
 import com.dailyprogress.app.ai.model.ContextItem
+import com.dailyprogress.app.ai.model.ChatTurn
 import com.dailyprogress.app.ai.model.ProviderConfig
+import com.dailyprogress.app.ai.model.ToolCall
+import com.dailyprogress.app.ai.model.ToolSpec
+import com.dailyprogress.app.ai.model.TurnRole
 import com.dailyprogress.app.ai.prompt.PromptManager
 import com.dailyprogress.app.ai.provider.ChatRequest
 import com.dailyprogress.app.ai.provider.ProviderAdapter
+import com.dailyprogress.app.ai.provider.TurnChunk
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import java.time.Duration
@@ -40,6 +46,72 @@ class AiServiceImpl(private val adapter: ProviderAdapter) : AiService {
                 emit(AiEvent.Delta(delta))
             }
             emit(if (text.isEmpty()) AiEvent.Failed(AiException(AiErrorKind.EMPTY)) else AiEvent.Complete)
+        } catch (e: AiException) {
+            emit(AiEvent.Failed(e))
+        }
+    }
+
+    override fun chatWithTools(
+        request: AiRequest,
+        config: ProviderConfig,
+        tools: List<ToolSpec>,
+        execute: suspend (ToolCall) -> String,
+    ): Flow<AiEvent> = flow {
+        val (temperature, maxTokens) = PromptManager.generation(request.mode)
+        val entries = request.context.count { it is ContextItem.Entry }
+        val system = PromptManager.systemPrompt(request.mode, entries, request.organizeType)
+        val turns = ContextBuilder.prepare(request).turns.toMutableList()
+        var started = false
+        val text = StringBuilder()
+        try {
+            for (round in 0..MAX_TOOL_ROUNDS) {
+                val http = ChatRequest(
+                    config.model, system, turns.toList(), temperature, maxTokens,
+                    if (round < MAX_TOOL_ROUNDS) tools else emptyList(),
+                )
+                text.setLength(0)
+                var calls: List<ToolCall> = emptyList()
+                var reasoning: String? = null
+                var streamed = false
+                adapter.streamTurn(http, config).collect { chunk ->
+                    when (chunk) {
+                        is TurnChunk.Text -> {
+                            text.append(chunk.text)
+                            streamed = true
+                            if (!started) {
+                                started = true
+                                emit(AiEvent.Start)
+                            }
+                            emit(AiEvent.Delta(chunk.text))
+                        }
+                        is TurnChunk.ToolCalls -> {
+                            calls = chunk.calls
+                            reasoning = chunk.reasoning
+                        }
+                    }
+                }
+                if (calls.isEmpty()) {
+                    emit(if (text.isEmpty()) AiEvent.Failed(AiException(AiErrorKind.EMPTY)) else AiEvent.Complete)
+                    return@flow
+                }
+                // 这一轮模型是在要工具：刚才如果流出了字不算数，让界面清掉
+                if (streamed) {
+                    text.setLength(0)
+                    emit(AiEvent.ResetText)
+                }
+                turns += ChatTurn(TurnRole.ASSISTANT, text.toString(), toolCalls = calls, reasoning = reasoning)
+                for (call in calls) {
+                    val result = try {
+                        execute(call)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        "工具执行出错：" + (e.message ?: e.javaClass.simpleName)
+                    }
+                    turns += ChatTurn(TurnRole.TOOL, result, toolCallId = call.id)
+                }
+            }
+            emit(AiEvent.Failed(AiException(AiErrorKind.SERVER)))
         } catch (e: AiException) {
             emit(AiEvent.Failed(e))
         }
@@ -75,5 +147,7 @@ class AiServiceImpl(private val adapter: ProviderAdapter) : AiService {
 
     private companion object {
         const val PING = "Reply with OK."
+        /** 一次对话里最多连着让模型调几轮工具；再多就强制它回答 */
+        const val MAX_TOOL_ROUNDS = 5
     }
 }

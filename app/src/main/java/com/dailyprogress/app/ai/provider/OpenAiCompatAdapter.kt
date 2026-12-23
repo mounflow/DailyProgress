@@ -2,7 +2,9 @@ package com.dailyprogress.app.ai.provider
 
 import com.dailyprogress.app.ai.model.AiErrorKind
 import com.dailyprogress.app.ai.model.AiException
+import com.dailyprogress.app.ai.model.ChatTurn
 import com.dailyprogress.app.ai.model.ProviderConfig
+import com.dailyprogress.app.ai.model.ToolCall
 import com.dailyprogress.app.ai.model.TurnRole
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.InternalCoroutinesApi
@@ -22,6 +24,7 @@ import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
+import java.util.TreeMap
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -45,7 +48,9 @@ class OpenAiCompatAdapter(baseClient: OkHttpClient = OkHttpClient(), timeouts: A
         .build()
     private val json = Json { ignoreUnknownKeys = true }
 
-    override fun stream(request: ChatRequest, config: ProviderConfig): Flow<String> = flow {
+    override fun stream(request: ChatRequest, config: ProviderConfig): Flow<String> = textOnly(request, config)
+
+    override fun streamTurn(request: ChatRequest, config: ProviderConfig): Flow<TurnChunk> = flow {
         val streaming = client.newCall(http(request, config, stream = true))
         // 收集一取消就断开连接：不然读会一直等到下一个事件或者读超时
         val watcher = currentCoroutineContext().job.invokeOnCompletion(onCancelling = true, invokeImmediately = true) { streaming.cancel() }
@@ -120,7 +125,7 @@ class OpenAiCompatAdapter(baseClient: OkHttpClient = OkHttpClient(), timeouts: A
     private fun http(request: ChatRequest, config: ProviderConfig, stream: Boolean): Request {
         val messages = buildJsonArray {
             add(buildJsonObject { put("role", "system"); put("content", request.systemPrompt) })
-            for (turn in request.turns) add(buildJsonObject { put("role", if (turn.role == TurnRole.USER) "user" else "assistant"); put("content", turn.content) })
+            for (turn in request.turns) add(messageOf(turn, config))
         }
         val body = buildJsonObject {
             put("model", request.model)
@@ -128,6 +133,18 @@ class OpenAiCompatAdapter(baseClient: OkHttpClient = OkHttpClient(), timeouts: A
             put("stream", stream)
             put("temperature", request.temperature)
             put("max_tokens", request.maxTokens)
+            if (request.tools.isNotEmpty()) {
+                put("tools", buildJsonArray {
+                    for (tool in request.tools) add(buildJsonObject {
+                        put("type", "function")
+                        put("function", buildJsonObject {
+                            put("name", tool.name)
+                            put("description", tool.description)
+                            put("parameters", json.parseToJsonElement(tool.parametersJson))
+                        })
+                    })
+                })
+            }
         }.toString()
         // 地址或密钥是坏的（比如从备份恢复回来的设置）：OkHttp 会抛 IllegalArgumentException，这里换成正常的错，不让它冒出去崩掉
         val builder = try {
@@ -149,36 +166,138 @@ class OpenAiCompatAdapter(baseClient: OkHttpClient = OkHttpClient(), timeouts: A
         return builder.build()
     }
 
+    /** 一条消息写成 OpenAI 兼容的格式。带工具调用的助手消息带 tool_calls；DeepSeek 思考模式要求把 reasoning_content 原样传回 */
+    private fun messageOf(turn: ChatTurn, config: ProviderConfig): JsonObject = buildJsonObject {
+        when (turn.role) {
+            TurnRole.USER -> { put("role", "user"); put("content", turn.content) }
+            TurnRole.TOOL -> {
+                put("role", "tool")
+                put("tool_call_id", turn.toolCallId ?: "")
+                put("content", turn.content)
+            }
+            TurnRole.ASSISTANT -> {
+                put("role", "assistant")
+                if (turn.toolCalls.isEmpty()) {
+                    put("content", turn.content)
+                } else {
+                    if (turn.content.isBlank()) put("content", null as String?) else put("content", turn.content)
+                    put("tool_calls", buildJsonArray {
+                        for (call in turn.toolCalls) add(buildJsonObject {
+                            put("id", call.id)
+                            put("type", "function")
+                            put("function", buildJsonObject { put("name", call.name); put("arguments", call.arguments) })
+                        })
+                    })
+                    if (turn.reasoning != null && config.baseUrl.contains("deepseek", ignoreCase = true)) put("reasoning_content", turn.reasoning)
+                }
+            }
+        }
+    }
+
     /** 读完整个响应体：是事件流就一个事件一个事件地处理，不是就当一个完整的回答 */
-    private suspend fun readBody(response: Response, emit: suspend (String) -> Unit) {
+    private suspend fun readBody(response: Response, emit: suspend (TurnChunk) -> Unit) {
         val body = response.body
+        val calls = ToolAccumulator()
         if (body.contentType()?.subtype?.contains("event-stream") != true) {
-            textOf(body.string())?.let { emit(it) }
+            val data = body.string()
+            hiddenError(data)?.let { throw it }
+            fullResponse(data, emit)
             return
         }
         val parser = SseParser()
         val source = body.source()
+        suspend fun handle(data: String): Boolean {
+            if (data == "[DONE]") return true
+            hiddenError(data)?.let { throw it }
+            val root = runCatching { json.parseToJsonElement(data).jsonObject }.getOrNull() ?: return false
+            val first = (root["choices"] as? JsonArray)?.firstOrNull() as? JsonObject ?: return false
+            val delta = first["delta"] as? JsonObject
+            if (delta != null) {
+                (delta["content"] as? JsonPrimitive)?.takeIf { it.isString }?.content?.takeIf { it.isNotEmpty() }?.let { emit(TurnChunk.Text(it)) }
+                calls.addReasoning((delta["reasoning_content"] as? JsonPrimitive)?.takeIf { it.isString }?.content)
+                calls.addDelta(delta)
+            } else {
+                val message = first["message"] as? JsonObject
+                if (message != null) {
+                    (message["content"] as? JsonPrimitive)?.takeIf { it.isString }?.content?.takeIf { it.isNotEmpty() }?.let { emit(TurnChunk.Text(it)) }
+                    calls.addReasoning((message["reasoning_content"] as? JsonPrimitive)?.takeIf { it.isString }?.content)
+                    calls.addFull(message["tool_calls"] as? JsonArray)
+                }
+            }
+            return false
+        }
+        var done = false
         while (true) {
             val event = parser.feed(source.readUtf8Line() ?: break) ?: continue
-            if (event(event, emit)) return
+            if (handle(event)) { done = true; break }
         }
-        parser.end()?.let { event(it, emit) }
+        if (!done) parser.end()?.let { handle(it) }
+        val toolCalls = calls.list()
+        if (toolCalls.isNotEmpty()) emit(TurnChunk.ToolCalls(toolCalls, if (calls.sawReasoning) calls.reasoningOrNull() else null))
     }
 
-    /** 处理一个事件。[DONE] 返回 true */
-    private suspend fun event(data: String, emit: suspend (String) -> Unit): Boolean {
-        if (data == "[DONE]") return true
-        hiddenError(data)?.let { throw it }
-        textOf(data)?.let { emit(it) }
-        return false
+    private suspend fun fullResponse(data: String, emit: suspend (TurnChunk) -> Unit) {
+        val root = runCatching { json.parseToJsonElement(data).jsonObject }.getOrNull() ?: return
+        val first = (root["choices"] as? JsonArray)?.firstOrNull() as? JsonObject ?: return
+        val message = first["message"] as? JsonObject ?: return
+        (message["content"] as? JsonPrimitive)?.takeIf { it.isString }?.content?.takeIf { it.isNotEmpty() }?.let { emit(TurnChunk.Text(it)) }
+        val calls = ToolAccumulator()
+        calls.addReasoning((message["reasoning_content"] as? JsonPrimitive)?.takeIf { it.isString }?.content)
+        calls.addFull(message["tool_calls"] as? JsonArray)
+        val list = calls.list()
+        if (list.isNotEmpty()) emit(TurnChunk.ToolCalls(list, calls.reasoningOrNull()))
     }
 
-    /** 一个事件或一个完整响应里的文字：流式的在 `choices[0].delta.content`，非流式的在 `choices[0].message.content`。没有就是 null */
-    private fun textOf(data: String): String? {
-        val root = runCatching { json.parseToJsonElement(data).jsonObject }.getOrNull() ?: return null
-        val first = (root["choices"] as? JsonArray)?.firstOrNull() as? JsonObject ?: return null
-        val content = (first["delta"] as? JsonObject)?.get("content") ?: (first["message"] as? JsonObject)?.get("content")
-        return (content as? JsonPrimitive)?.takeIf { it.isString }?.content?.takeIf { it.isNotEmpty() }
+    /** 收集流式返回的工具调用：同一个 index 的 id、name、arguments 拼在一起 */
+    private class ToolAccumulator {
+        private class Builder {
+            var id: String = ""
+            var name: String = ""
+            val arguments = StringBuilder()
+        }
+        private val builders = TreeMap<Int, Builder>()
+        private val reasoning = StringBuilder()
+        var sawReasoning = false
+            private set
+
+        fun addReasoning(chunk: String?) {
+            if (chunk != null) { sawReasoning = true; reasoning.append(chunk) }
+        }
+
+        /** 流式 delta 里的 tool_calls（按 index 累积） */
+        fun addDelta(delta: JsonObject) {
+            val array = delta["tool_calls"] as? JsonArray ?: return
+            array.forEachIndexed { position, element ->
+                val item = element as? JsonObject ?: return@forEachIndexed
+                val index = (item["index"] as? JsonPrimitive)?.content?.toIntOrNull() ?: position
+                val builder = builders.getOrPut(index) { Builder() }
+                (item["id"] as? JsonPrimitive)?.takeIf { it.isString }?.content?.takeIf { it.isNotEmpty() }?.let { if (builder.id.isEmpty()) builder.id = it }
+                val function = item["function"] as? JsonObject ?: return@forEachIndexed
+                (function["name"] as? JsonPrimitive)?.takeIf { it.isString }?.content?.takeIf { it.isNotEmpty() }?.let { chunk ->
+                    if (builder.name.isEmpty()) builder.name = chunk
+                    else if (chunk != builder.name && !builder.name.endsWith(chunk)) builder.name += chunk
+                }
+                (function["arguments"] as? JsonPrimitive)?.takeIf { it.isString }?.content?.let { builder.arguments.append(it) }
+            }
+        }
+
+        /** message.tool_calls 里完整的工具调用 */
+        fun addFull(array: JsonArray?) {
+            array?.forEachIndexed { position, element ->
+                val item = element as? JsonObject ?: return@forEachIndexed
+                val builder = builders.getOrPut(position) { Builder() }
+                (item["id"] as? JsonPrimitive)?.takeIf { it.isString }?.content?.takeIf { it.isNotEmpty() }?.let { builder.id = it }
+                val function = item["function"] as? JsonObject ?: return@forEachIndexed
+                (function["name"] as? JsonPrimitive)?.takeIf { it.isString }?.content?.let { builder.name = it }
+                (function["arguments"] as? JsonPrimitive)?.let { arg -> if (arg.isString) builder.arguments.append(arg.content) }
+            }
+        }
+
+        fun list(): List<ToolCall> = builders.values.filter { it.name.isNotBlank() }.mapIndexed { position, b ->
+            ToolCall(b.id.ifEmpty { "call_$position" }, b.name.trim(), b.arguments.toString())
+        }
+
+        fun reasoningOrNull(): String? = reasoning.toString().takeIf { sawReasoning && it.isNotEmpty() }
     }
 
     /** 错误藏在 200 响应里：`{"error": …}` */
