@@ -561,13 +561,15 @@ class ChatViewModelTest {
         assertNull(vm.uiState.value.copied)
         vm.copied(ids.last())
         assertEquals(ids.last(), vm.uiState.value.copied)
-        assertNull("复制的提示写在按钮上，不在输入框上面", vm.uiState.value.flash)
+        assertEquals("复制后在输入框上方提示", "已复制", vm.uiState.value.flash)
         advanceTimeBy(1_000)
         runCurrent()
         assertEquals("两秒以内还写着", ids.last(), vm.uiState.value.copied)
+        assertEquals("已复制", vm.uiState.value.flash)
         advanceTimeBy(1_500)
         runCurrent()
         assertNull(vm.uiState.value.copied)
+        assertNull(vm.uiState.value.flash)
         // 两秒内又复制了另一条：从头再数两秒
         vm.copied(ids.last())
         advanceTimeBy(1_500)
@@ -576,9 +578,11 @@ class ChatViewModelTest {
         advanceTimeBy(700)
         runCurrent()
         assertEquals("第一条的两秒到了也不该把第二条的擦掉", ids.first(), vm.uiState.value.copied)
+        assertEquals("已复制", vm.uiState.value.flash)
         advanceTimeBy(1_500)
         runCurrent()
         assertNull(vm.uiState.value.copied)
+        assertNull(vm.uiState.value.flash)
     }
 
     @Test fun `an entry whose conversation is gone closes the page`() = runTest(main.dispatcher) {

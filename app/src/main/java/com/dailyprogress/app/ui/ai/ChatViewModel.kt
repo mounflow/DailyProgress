@@ -256,6 +256,7 @@ class ChatViewModel(
     /** 界面复制完调一下：这一条下面的“复制”改成“已复制”，两秒后改回来 */
     fun copied(messageId: Long) {
         _uiState.update { it.copy(copied = messageId) }
+        flash(COPIED)
         copiedJob?.cancel()
         copiedJob = viewModelScope.launch {
             delay(FLASH_FOR)
@@ -568,6 +569,7 @@ class ChatViewModel(
         const val ENTRY = "entry"
         const val SEARCH_DELAY_MS = 200L
         const val SAVED = "已保存为成果"
+        const val COPIED = "已复制"
         val FLASH_FOR = java.time.Duration.ofSeconds(2).toMillis()
         val SAVABLE = setOf(AiMode.DISCUSS, AiMode.ORGANIZE, AiMode.DAILY_REVIEW, AiMode.WEEKLY_REVIEW, AiMode.COACH)
     }

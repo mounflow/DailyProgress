@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -77,6 +78,7 @@ import com.dailyprogress.app.domain.model.MessageStatus
 import com.dailyprogress.app.domain.usecase.ai.AttachmentLabels
 import com.dailyprogress.app.model.Attachment
 import com.dailyprogress.app.ui.components.AppBottomSheet
+import com.dailyprogress.app.ui.components.ListRow
 import com.dailyprogress.app.ui.components.AppIcons
 import com.dailyprogress.app.ui.components.AppTopBar
 import com.dailyprogress.app.ui.components.ConfirmDialog
@@ -184,6 +186,8 @@ fun ChatContent(state: ChatUiState, actions: ChatActions) {
     // “今天的执行统计”要看今天是哪天
     val today = remember { LocalDate.now() }
     val shown = !state.loading
+    // 长按一条 AI 回复弹出来的操作（复制 / 保存为成果）
+    var replyActionsFor by remember { mutableStateOf<ChatMessage?>(null) }
     Scaffold(
         modifier = Modifier.testTag("page-chat"),
         containerColor = MaterialTheme.colorScheme.background,
@@ -207,7 +211,7 @@ fun ChatContent(state: ChatUiState, actions: ChatActions) {
         },
         bottomBar = { if (shown) Composer(state, actions, today) },
     ) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding)) { if (shown) Messages(state, actions, today) }
+        Box(Modifier.fillMaxSize().padding(padding)) { if (shown) Messages(state, actions, today) { replyActionsFor = it } }
     }
     if (state.confirmDelete) {
         ConfirmDialog("删除对话？", "删除后不能恢复。", "删除", onConfirm = actions.onDelete, onDismiss = actions.onCancelDelete, destructive = true)
@@ -224,6 +228,22 @@ fun ChatContent(state: ChatUiState, actions: ChatActions) {
         )
     }
     if (state.manifestOpen) ManifestSheet(state.manifest, actions.onCloseManifest)
+    replyActionsFor?.let { message ->
+        val whole = message.status == MessageStatus.OK
+        AppBottomSheet("这条回复", onDismiss = { replyActionsFor = null }, titleTag = "chat-reply-actions-title") {
+            ListRow(title = "复制", modifier = Modifier.testTag("chat-reply-copy"), onClick = {
+                replyActionsFor = null
+                actions.onCopy(message)
+            })
+            // 半截的回复不留作成果（想留先复制，或者重新生成）
+            if (state.canSave && whole) {
+                ListRow(title = "保存为成果", modifier = Modifier.testTag("chat-reply-save"), onClick = {
+                    replyActionsFor = null
+                    actions.onRequestSave(message)
+                })
+            }
+        }
+    }
     state.pendingConfirm?.let { description ->
         ConfirmDialog(
             title = "允许 AI 修改数据？",
@@ -244,7 +264,7 @@ fun ChatContent(state: ChatUiState, actions: ChatActions) {
  * 往上翻过以后就不再带，翻回最底下才恢复
  */
 @Composable
-private fun Messages(state: ChatUiState, actions: ChatActions, today: LocalDate) {
+private fun Messages(state: ChatUiState, actions: ChatActions, today: LocalDate, onReplyActions: (ChatMessage) -> Unit) {
     val listState = rememberLazyListState()
     var following by remember { mutableStateOf(true) }
     val connection = remember(listState) {
@@ -273,7 +293,7 @@ private fun Messages(state: ChatUiState, actions: ChatActions, today: LocalDate)
             if (message.role == MessageRole.USER) {
                 UserMessage(message, state.added[message.id].orEmpty(), today)
             } else {
-                AiMessage(message, canSave = state.canSave, copied = state.copied == message.id, actions)
+                AiMessage(message, onLongClick = { onReplyActions(message) })
             }
         }
         if (state.generating) {
@@ -295,20 +315,15 @@ private suspend fun LazyListState.stickToBottom() {
     scrollBy(1_000_000f)
 }
 
-/** AI 的话：左边的白气泡；下面“复制”“保存为成果”；“生成中断”的在气泡下面有个灰标签 */
+/** AI 的话：左边的白气泡；长按弹出“复制”“保存为成果”；“生成中断”的在气泡下面有个灰标签 */
 @Composable
-private fun AiMessage(message: ChatMessage, canSave: Boolean, copied: Boolean, actions: ChatActions) {
+private fun AiMessage(message: ChatMessage, onLongClick: () -> Unit) {
     val whole = message.status == MessageStatus.OK
     Column(Modifier.fillMaxWidth()) {
-        AiBubble(message.content, "chat-ai-${message.id}", "chat-ai-text-${message.id}")
+        AiBubble(message.content, "chat-ai-${message.id}", "chat-ai-text-${message.id}", onLongClick)
         if (!whole) {
             Spacer(Modifier.height(5.dp))
             GreyTag("生成中断", Modifier.testTag("chat-interrupted-${message.id}"))
-        }
-        Row(Modifier.padding(start = 4.dp)) {
-            TextAction(if (copied) "已复制" else "复制", { actions.onCopy(message) }, Modifier.testTag("chat-ai-copy-${message.id}"))
-            // 半截的回复不留作成果（想留先复制，或者重新生成）
-            if (canSave && whole) TextAction("保存为成果", { actions.onRequestSave(message) }, Modifier.testTag("chat-ai-save-${message.id}"))
         }
     }
 }
@@ -318,9 +333,10 @@ private val UserBubbleShape = RoundedCornerShape(18.dp, 18.dp, 6.dp, 18.dp)
 
 /** 白色的圆角气泡，左下角收小。宽是整行的九成（样式图里是固定宽度），字用 Markdown */
 @Composable
-private fun AiBubble(text: String, tag: String, textTag: String) {
+private fun AiBubble(text: String, tag: String, textTag: String, onLongClick: (() -> Unit)? = null) {
     Box(
         Modifier.fillMaxWidth(AI_BUBBLE_WIDTH).shadow(1.dp, AiBubbleShape).clip(AiBubbleShape).background(MaterialTheme.appColors.card)
+            .then(if (onLongClick != null) Modifier.combinedClickable(onClick = {}, onLongClick = onLongClick, onLongClickLabel = "回复操作") else Modifier)
             .testTag(tag).padding(horizontal = 13.dp, vertical = 11.dp),
     ) {
         MarkdownText(text, Modifier.testTag(textTag), dense = true)

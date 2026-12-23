@@ -23,6 +23,7 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
@@ -196,10 +197,13 @@ class ChatScreenTest {
         val mineText = compose.onNodeWithText("顺着调用关系看，看到第三层就乱了。")
         assertEquals(FontWeight.W700, textLayoutOf(mineText).layoutInput.style.fontWeight)
         assertColour(LightAppColors.onTint, textColorOf(mineText), "用户的话的字")
-        // 复制在气泡下面、靠左
-        val copy = compose.onNodeWithTag("chat-ai-copy-2")
-        assertTrue("复制在气泡下面", copy.getBoundsInRoot().top >= a.bottom)
-        assertTrue(copy.getBoundsInRoot().left <= page.left + 20.dp)
+        // 回复下面不再一直挂着“复制”“保存为成果”；长按气泡才弹出来
+        compose.onAllNodesWithText("复制").assertCountEquals(0)
+        compose.onAllNodesWithText("保存为成果").assertCountEquals(0)
+        ai.performTouchInput { longClick() }
+        compose.onNodeWithTag("chat-reply-actions-title").assertIsDisplayed()
+        compose.onNodeWithTag("chat-reply-copy").assertIsDisplayed()
+        compose.onNodeWithTag("chat-reply-save").assertIsDisplayed()
     }
 
     @Test fun `only whole replies can be saved, and only where the conversation allows`() {
@@ -210,13 +214,23 @@ class ChatScreenTest {
             ),
         )
         page.show()
-        compose.onNodeWithTag("chat-ai-save-2").assertIsDisplayed()
+        // 完整的回复：复制和保存为成果都有
+        compose.onNodeWithTag("chat-ai-2").performTouchInput { longClick() }
+        compose.onNodeWithTag("chat-reply-copy").assertIsDisplayed()
+        compose.onNodeWithTag("chat-reply-save").assertIsDisplayed()
+        compose.onNodeWithTag("chat-reply-copy").performClick()
+        compose.waitForIdle()
         // 半截的回复可以先复制，不留给它“保存为成果”
-        compose.onNodeWithTag("chat-ai-copy-4").assertIsDisplayed()
-        compose.onNodeWithTag("chat-ai-save-4").assertDoesNotExist()
+        compose.onNodeWithTag("chat-ai-4").performTouchInput { longClick() }
+        compose.onNodeWithTag("chat-reply-copy").assertIsDisplayed()
+        compose.onNodeWithTag("chat-reply-save").assertDoesNotExist()
+        compose.onNodeWithTag("chat-reply-copy").performClick()
+        compose.waitForIdle()
+        // 这个对话不让保存成果：只剩复制
         page.set { it.copy(canSave = false) }
-        compose.onAllNodesWithTag("chat-ai-save-2").assertCountEquals(0)
-        compose.onNodeWithTag("chat-ai-copy-2").assertIsDisplayed()
+        compose.onNodeWithTag("chat-ai-2").performTouchInput { longClick() }
+        compose.onNodeWithTag("chat-reply-save").assertDoesNotExist()
+        compose.onNodeWithTag("chat-reply-copy").assertIsDisplayed()
     }
 
     @Test fun `a reply being generated shows the dots until the first characters arrive`() {
@@ -484,14 +498,16 @@ class ChatScreenTest {
         compose.onNodeWithTag("chat-pending-remove-0").assertDoesNotExist()
     }
 
-    @Test fun `the reply just copied says so on its own button, and a saved note sits above the input`() {
-        val page = Page(ChatUiState(title = "教练", loading = false, messages = listOf(replied(2, "一"), replied(4, "二")), copied = 4))
+    @Test fun `copying from the long-press sheet flashes above the input, and so does a saved note`() {
+        val page = Page(ChatUiState(title = "教练", loading = false, messages = listOf(replied(2, "一"), replied(4, "二"))))
         page.show()
-        compose.onNodeWithTag("chat-ai-copy-4").assertTextEquals("已复制")
-        compose.onNodeWithTag("chat-ai-copy-2").assertTextEquals("复制")
         compose.onNodeWithTag("chat-flash").assertDoesNotExist()
-        compose.onNodeWithTag("chat-ai-copy-2").performClick()
+        compose.onNodeWithTag("chat-ai-2").performTouchInput { longClick() }
+        compose.onNodeWithTag("chat-reply-copy").performClick()
         compose.runOnIdle { assertEquals(listOf("copy 2"), page.got) }
+        compose.onNodeWithTag("chat-reply-copy").assertDoesNotExist()
+        page.set { it.copy(flash = "已复制") }
+        compose.onNodeWithTag("chat-flash").assertTextEquals("已复制")
         page.set { it.copy(flash = "已保存为成果") }
         val flash = compose.onNodeWithTag("chat-flash")
         flash.assertTextEquals("已保存为成果")
