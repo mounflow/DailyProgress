@@ -37,8 +37,8 @@ fun BackupPlanRevision.toEntity() = PlanRevisionEntity(id, planId, effectiveFrom
 fun ProgressLogEntity.toBackup() = BackupProgressLog(planId, date, value, updatedAt)
 fun BackupProgressLog.toEntity() = ProgressLogEntity(planId, date, value, updatedAt)
 
-fun TaskEntity.toBackup() = BackupTask(id, title, date, doneAt, createdAt, position)
-fun BackupTask.toEntity() = TaskEntity(id, title, date, doneAt, createdAt, position)
+fun TaskEntity.toBackup() = BackupTask(id, title, date, doneAt, createdAt, position, updatedAt)
+fun BackupTask.toEntity() = TaskEntity(id, title, date, doneAt, createdAt, position, updatedAt)
 
 fun WorkspaceEntryEntity.toBackup() = BackupEntry(id, title, content, category, JsonLists.read(tags), createdAt, updatedAt, deletedAt)
 fun BackupEntry.toEntity() = WorkspaceEntryEntity(id, title, content, category, JsonLists.write(tags), createdAt, updatedAt, deletedAt)

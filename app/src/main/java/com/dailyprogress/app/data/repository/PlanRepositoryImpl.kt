@@ -4,6 +4,7 @@ import androidx.room.withTransaction
 import com.dailyprogress.app.data.db.AppDatabase
 import com.dailyprogress.app.data.db.entity.PlanEntity
 import com.dailyprogress.app.data.db.entity.PlanRevisionEntity
+import com.dailyprogress.app.data.db.entity.SyncTombstoneEntity
 import com.dailyprogress.app.data.db.toColumns
 import com.dailyprogress.app.data.db.toDomain
 import com.dailyprogress.app.domain.model.Plan
@@ -13,6 +14,7 @@ import com.dailyprogress.app.domain.model.PlanInput
 import com.dailyprogress.app.domain.model.PlanStatus
 import com.dailyprogress.app.domain.repository.PlanRepository
 import com.dailyprogress.app.domain.stats.PlanValidation
+import com.dailyprogress.app.domain.sync.SyncKeys
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
@@ -101,7 +103,13 @@ class PlanRepositoryImpl(private val db: AppDatabase, private val clock: Clock) 
 
     override suspend fun countLogs(planId: Long): Int = progressDao.count(planId)
 
-    override suspend fun delete(planId: Long) = planDao.delete(planId)
+    override suspend fun delete(planId: Long) {
+        val existing = planDao.get(planId)
+        db.withTransaction {
+            planDao.delete(planId)
+            if (existing != null) db.syncDao().upsert(SyncTombstoneEntity(SyncKeys.plan(existing.createdAt), clock.millis()))
+        }
+    }
 
     private suspend fun existing(planId: Long): PlanEntity =
         planDao.get(planId) ?: throw IllegalArgumentException("计划不存在")

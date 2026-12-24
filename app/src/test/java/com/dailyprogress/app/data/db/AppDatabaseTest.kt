@@ -70,11 +70,11 @@ class AppDatabaseTest {
         assertEquals(listOf("乙"), dao.observeProviders().first().map { it.name })
     }
 
-    @Test fun `the database has the nine tables`() {
+    @Test fun `the database has the ten tables`() {
         val tables = mutableListOf<String>()
         sqlite.query("SELECT name FROM sqlite_master WHERE type = 'table'").use { cursor -> while (cursor.moveToNext()) tables += cursor.getString(0) }
         assertEquals(
-            setOf("plan", "plan_revision", "progress_log", "task", "workspace_entry", "ai_conversation", "ai_message", "ai_artifact", "ai_provider", "android_metadata", "room_master_table"),
+            setOf("plan", "plan_revision", "progress_log", "task", "workspace_entry", "ai_conversation", "ai_message", "ai_artifact", "ai_provider", "sync_tombstone", "android_metadata", "room_master_table"),
             tables.filter { it != "sqlite_sequence" }.toSet(), // sqlite_sequence 是 AUTOINCREMENT 的内部表
         )
     }

@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- 只为了调用户自己配置的 AI 服务（架构文档第 10 节）：没有别的权限 -->
+    <!-- 网络：调用户自己配置的 AI 服务 + 同一 Wi-Fi 下两台手机直接同步（架构文档第 10、11.1 节）。没有别的权限 -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Android 17（targetSdk 37）起连同一 Wi-Fi 下的设备要这个运行时权限；点到同步按钮时再要 -->
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
 
     <application
         android:name=".DailyProgressApp"

@@ -28,7 +28,7 @@ class ArtifactRepositoryImplTest {
 
     @Before fun setUp() {
         db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), AppDatabase::class.java).allowMainThreadQueries().build()
-        repo = ArtifactRepositoryImpl(db.aiDao(), clock)
+        repo = ArtifactRepositoryImpl(db.aiDao(), db.syncDao(), clock)
     }
     @After fun tearDown() { db.close() }
 

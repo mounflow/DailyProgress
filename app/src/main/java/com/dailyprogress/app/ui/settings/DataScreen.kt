@@ -52,6 +52,7 @@ data class DataActions(
     val onExportMarkdown: () -> Unit = {},
     val onImport: () -> Unit = {},               // 去选文件；选完了先问一句
     val onOpenTrash: () -> Unit = {},
+    val onOpenSync: () -> Unit = {},
     val onCancelImport: () -> Unit = {},
     val onConfirmImport: () -> Unit = {},
     val onMessageShown: () -> Unit = {},
@@ -62,7 +63,7 @@ private const val ZIP = "application/zip"
 private const val DISABLED = 0.4f
 
 @Composable
-fun DataScreen(viewModel: DataViewModel, onBack: () -> Unit, onOpenTrash: () -> Unit) {
+fun DataScreen(viewModel: DataViewModel, onBack: () -> Unit, onOpenTrash: () -> Unit, onOpenSync: () -> Unit = {}) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -91,6 +92,7 @@ fun DataScreen(viewModel: DataViewModel, onBack: () -> Unit, onOpenTrash: () -> 
             onExportMarkdown = { createZip.launch("日拱一足-工作区-${LocalDate.now()}.zip") },
             onImport = { openDocument.launch(arrayOf(JSON, "text/plain", "application/octet-stream", "text/*")) },
             onOpenTrash = onOpenTrash,
+            onOpenSync = onOpenSync,
             onCancelImport = viewModel::cancelImport,
             onConfirmImport = {
                 val file = picked
@@ -126,6 +128,8 @@ fun DataContent(state: DataUiState, actions: DataActions) {
                 DataRow("导出工作区 Markdown", "每条记录一个文件，打成一个压缩包", "data-export-markdown", !state.busy, actions.onExportMarkdown)
                 Hairline()
                 DataRow("导入数据", "用备份文件换掉现在的全部数据", "data-import", !state.busy, actions.onImport)
+                Hairline()
+                DataRow("手机间同步", "两台手机连同一个 Wi-Fi，合并彼此的数据", "data-sync", !state.busy, actions.onOpenSync)
                 Hairline()
                 DataRow("回收站", "删掉的记录和成果保留 30 天", "data-trash", !state.busy, actions.onOpenTrash)
             }

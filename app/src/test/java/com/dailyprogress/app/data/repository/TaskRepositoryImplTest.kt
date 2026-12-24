@@ -26,7 +26,7 @@ class TaskRepositoryImplTest {
 
     @Before fun setUp() {
         db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), AppDatabase::class.java).allowMainThreadQueries().build()
-        repo = TaskRepositoryImpl(db.taskDao(), clock)
+        repo = TaskRepositoryImpl(db.taskDao(), db.syncDao(), clock)
     }
     @After fun tearDown() { db.close() }
 

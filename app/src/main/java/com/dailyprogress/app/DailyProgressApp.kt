@@ -9,7 +9,7 @@ import com.dailyprogress.app.di.AppContainer
 class DailyProgressApp : Application() {
     val container: AppContainer by lazy {
         AppContainer(
-            Room.databaseBuilder(this, AppDatabase::class.java, "daily-progress.db").build(),
+            Room.databaseBuilder(this, AppDatabase::class.java, "daily-progress.db").addMigrations(AppDatabase.MIGRATION_1_2).build(),
             settingsStore = AppSettingsStore.get(this),
         )
     }

@@ -20,12 +20,21 @@ data class BackupData(
     val artifacts: List<BackupArtifact> = emptyList(),
     val conversations: List<BackupConversation> = emptyList(),
     val messages: List<BackupMessage> = emptyList(),
+    /** 硬删除的标记（同步用）；老备份文件里没有这一项，当作空的 */
+    val tombstones: List<BackupTombstone> = emptyList(),
 ) {
     companion object {
         const val APP = "DailyProgress"
         const val SCHEMA_VERSION = 1
     }
 }
+
+/** 一条删除标记：key 说明删的是哪条（见 SyncKeys），deletedAt 是删除时间（epoch 毫秒） */
+@Serializable
+data class BackupTombstone(
+    val key: String,
+    val deletedAt: Long,
+)
 
 @Serializable
 data class BackupPlan(
@@ -75,6 +84,7 @@ data class BackupTask(
     val doneAt: Long? = null,
     val createdAt: Long,
     val position: Int,
+    val updatedAt: Long = 0,                         // 最近一次改动的时间；老备份文件里没有，当作 0
 )
 
 @Serializable

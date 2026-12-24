@@ -1,7 +1,10 @@
 package com.dailyprogress.app.data.repository
 
+import com.dailyprogress.app.data.db.dao.SyncDao
 import com.dailyprogress.app.data.db.dao.TaskDao
+import com.dailyprogress.app.data.db.entity.SyncTombstoneEntity
 import com.dailyprogress.app.data.db.entity.TaskEntity
+import com.dailyprogress.app.domain.sync.SyncKeys
 import com.dailyprogress.app.data.db.toDomain
 import com.dailyprogress.app.data.db.toEntity
 import com.dailyprogress.app.domain.model.Task
@@ -12,7 +15,7 @@ import kotlinx.coroutines.flow.map
 import java.time.Clock
 import java.time.LocalDate
 
-class TaskRepositoryImpl(private val dao: TaskDao, private val clock: Clock) : TaskRepository {
+class TaskRepositoryImpl(private val dao: TaskDao, private val syncDao: SyncDao, private val clock: Clock) : TaskRepository {
     override fun observeTasks(): Flow<List<Task>> = dao.observeAll().map { list -> list.map { it.toDomain() } }
 
     override suspend fun get(taskId: Long): Task? = dao.get(taskId)?.toDomain()
@@ -28,6 +31,7 @@ class TaskRepositoryImpl(private val dao: TaskDao, private val clock: Clock) : T
                 doneAt = if (done) now else null,
                 createdAt = now,
                 position = position,
+                updatedAt = now,
             ),
         )
     }
@@ -35,18 +39,25 @@ class TaskRepositoryImpl(private val dao: TaskDao, private val clock: Clock) : T
     override suspend fun update(taskId: Long, title: String, date: LocalDate) {
         val clean = validateTitle(title)
         val existing = existing(taskId)
-        dao.update(existing.copy(title = clean, date = date.toEpochDay()))
+        dao.update(existing.copy(title = clean, date = date.toEpochDay(), updatedAt = clock.millis()))
     }
 
     override suspend fun setDone(taskId: Long, done: Boolean) {
         val existing = existing(taskId)
-        dao.update(existing.copy(doneAt = if (done) clock.millis() else null))
+        val now = clock.millis()
+        dao.update(existing.copy(doneAt = if (done) now else null, updatedAt = now))
     }
 
-    override suspend fun delete(taskId: Long) = dao.delete(taskId)
+    override suspend fun delete(taskId: Long) {
+        val existing = dao.get(taskId)
+        dao.delete(taskId)
+        if (existing != null) syncDao.upsert(SyncTombstoneEntity(SyncKeys.task(existing.createdAt), clock.millis()))
+    }
 
     override suspend fun restore(task: Task) {
-        dao.insertIgnore(task.toEntity())
+        val now = clock.millis()
+        dao.insertIgnore(task.toEntity().copy(updatedAt = now))
+        syncDao.delete(SyncKeys.task(task.createdAt.toEpochMilli()))
     }
 
     private suspend fun existing(taskId: Long): TaskEntity =

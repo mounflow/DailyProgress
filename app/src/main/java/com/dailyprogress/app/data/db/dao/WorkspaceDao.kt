@@ -15,11 +15,13 @@ interface WorkspaceDao {
     @Query("SELECT * FROM workspace_entry WHERE id = :id AND deleted_at IS NULL") fun observe(id: Long): Flow<WorkspaceEntryEntity?>
     @Query("SELECT * FROM workspace_entry WHERE deleted_at IS NULL ORDER BY created_at DESC, id DESC") fun observeActive(): Flow<List<WorkspaceEntryEntity>>
     @Query("SELECT * FROM workspace_entry WHERE deleted_at IS NOT NULL ORDER BY deleted_at DESC") fun observeTrash(): Flow<List<WorkspaceEntryEntity>>
-    @Query("UPDATE workspace_entry SET deleted_at = :at WHERE id = :id AND deleted_at IS NULL") suspend fun moveToTrash(id: Long, at: Long)
-    @Query("UPDATE workspace_entry SET deleted_at = NULL WHERE id = :id") suspend fun restore(id: Long)
+    @Query("UPDATE workspace_entry SET deleted_at = :at, updated_at = :at WHERE id = :id AND deleted_at IS NULL") suspend fun moveToTrash(id: Long, at: Long)
+    @Query("UPDATE workspace_entry SET deleted_at = NULL, updated_at = :at WHERE id = :id") suspend fun restore(id: Long, at: Long)
     @Query("DELETE FROM workspace_entry WHERE id = :id") suspend fun delete(id: Long)
     @Query("DELETE FROM workspace_entry WHERE deleted_at IS NOT NULL AND deleted_at < :before") suspend fun deleteOlderThan(before: Long): Int
     @Query("DELETE FROM workspace_entry WHERE deleted_at IS NOT NULL") suspend fun deleteAllTrash(): Int
+    @Query("SELECT * FROM workspace_entry WHERE deleted_at IS NOT NULL AND deleted_at < :before") suspend fun trashOlderThan(before: Long): List<WorkspaceEntryEntity>
+    @Query("SELECT * FROM workspace_entry WHERE deleted_at IS NOT NULL") suspend fun allTrash(): List<WorkspaceEntryEntity>
     @Query("SELECT DISTINCT category FROM workspace_entry WHERE deleted_at IS NULL AND category IS NOT NULL ORDER BY category") fun observeCategories(): Flow<List<String>>
     /** 搜索（SQLite LIKE）：标题、正文、分类、标签任意一处含关键词；可按创建时间筛。不含回收站里的 */
     @Query(

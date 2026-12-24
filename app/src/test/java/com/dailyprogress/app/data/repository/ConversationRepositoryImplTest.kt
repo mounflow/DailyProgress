@@ -20,16 +20,18 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import java.time.Instant
+import com.dailyprogress.app.testutil.MutableClock
 
 @RunWith(RobolectricTestRunner::class)
 class ConversationRepositoryImplTest {
     private lateinit var db: AppDatabase
     private lateinit var repo: ConversationRepository
     private val t0 = Instant.parse("2026-12-21T08:00:00Z").toEpochMilli()
+    private val clock = MutableClock(Instant.parse("2026-12-21T08:00:00Z"))
 
     @Before fun setUp() {
         db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), AppDatabase::class.java).allowMainThreadQueries().build()
-        repo = ConversationRepositoryImpl(db.aiDao())
+        repo = ConversationRepositoryImpl(db.aiDao(), db.syncDao(), clock)
     }
     @After fun tearDown() { db.close() }
 

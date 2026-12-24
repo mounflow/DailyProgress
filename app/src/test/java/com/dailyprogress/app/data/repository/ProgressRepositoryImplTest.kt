@@ -30,7 +30,7 @@ class ProgressRepositoryImplTest {
     @Before fun setUp() {
         db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), AppDatabase::class.java).allowMainThreadQueries().build()
         runBlocking { db.seedPlan() }
-        repo = ProgressRepositoryImpl(db.progressDao(), clock)
+        repo = ProgressRepositoryImpl(db.progressDao(), db.planDao(), db.syncDao(), clock)
     }
     @After fun tearDown() { db.close() }
 

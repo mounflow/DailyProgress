@@ -66,6 +66,8 @@ import com.dailyprogress.app.ui.settings.SettingsViewModel
 import com.dailyprogress.app.ui.settings.SettingsScreen
 import com.dailyprogress.app.ui.settings.TrashScreen
 import com.dailyprogress.app.ui.settings.TrashViewModel
+import com.dailyprogress.app.ui.sync.SyncScreen
+import com.dailyprogress.app.ui.sync.SyncViewModel
 import com.dailyprogress.app.ui.workspace.EntryEditorViewModel
 import com.dailyprogress.app.ui.workspace.RelatedScreen
 import com.dailyprogress.app.ui.workspace.RelatedViewModel
@@ -286,7 +288,16 @@ fun AppNavHost(navController: NavHostController, container: AppContainer, modifi
         }
         composable(Routes.SETTINGS_DATA) {
             val vm: DataViewModel = viewModel(factory = viewModelFactory { initializer { container.dataViewModel() } })
-            DataScreen(viewModel = vm, onBack = { navController.popBackStack() }, onOpenTrash = { navController.navigate(Routes.TRASH) { launchSingleTop = true } })
+            DataScreen(
+                viewModel = vm,
+                onBack = { navController.popBackStack() },
+                onOpenTrash = { navController.navigate(Routes.TRASH) { launchSingleTop = true } },
+                onOpenSync = { navController.navigate(Routes.SETTINGS_SYNC) { launchSingleTop = true } },
+            )
+        }
+        composable(Routes.SETTINGS_SYNC) {
+            val vm: SyncViewModel = viewModel(factory = viewModelFactory { initializer { container.syncViewModel() } })
+            SyncScreen(viewModel = vm, onBack = { navController.popBackStack() })
         }
         composable(Routes.SETTINGS_ABOUT) {
             AboutScreen(onBack = { navController.popBackStack() })

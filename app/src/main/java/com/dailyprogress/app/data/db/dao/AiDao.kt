@@ -28,8 +28,10 @@ interface AiDao {
     @Query("SELECT * FROM ai_artifact WHERE id = :id AND deleted_at IS NULL") fun observeArtifact(id: Long): Flow<AiArtifactEntity?>
     @Query("SELECT * FROM ai_artifact WHERE deleted_at IS NULL ORDER BY created_at DESC, id DESC") fun observeArtifacts(): Flow<List<AiArtifactEntity>>
     @Query("SELECT * FROM ai_artifact WHERE deleted_at IS NOT NULL ORDER BY deleted_at DESC") fun observeArtifactTrash(): Flow<List<AiArtifactEntity>>
-    @Query("UPDATE ai_artifact SET deleted_at = :at WHERE id = :id AND deleted_at IS NULL") suspend fun moveToTrash(id: Long, at: Long)
-    @Query("UPDATE ai_artifact SET deleted_at = NULL WHERE id = :id") suspend fun restoreArtifact(id: Long)
+    @Query("UPDATE ai_artifact SET deleted_at = :at, updated_at = :at WHERE id = :id AND deleted_at IS NULL") suspend fun moveToTrash(id: Long, at: Long)
+    @Query("UPDATE ai_artifact SET deleted_at = NULL, updated_at = :at WHERE id = :id") suspend fun restoreArtifact(id: Long, at: Long)
+    @Query("SELECT * FROM ai_artifact WHERE deleted_at IS NOT NULL AND deleted_at < :before") suspend fun artifactTrashOlderThan(before: Long): List<AiArtifactEntity>
+    @Query("SELECT * FROM ai_artifact WHERE deleted_at IS NOT NULL") suspend fun allArtifactTrash(): List<AiArtifactEntity>
     @Query("DELETE FROM ai_artifact WHERE id = :id") suspend fun deleteArtifact(id: Long)
     @Query("DELETE FROM ai_artifact WHERE deleted_at IS NOT NULL AND deleted_at < :before") suspend fun deleteArtifactsOlderThan(before: Long): Int
     @Query("DELETE FROM ai_artifact WHERE deleted_at IS NOT NULL") suspend fun deleteAllArtifactTrash(): Int
@@ -42,6 +44,7 @@ interface AiDao {
     @Query("SELECT c.*, (SELECT COUNT(*) FROM ai_message m WHERE m.conversation_id = c.id) AS message_count FROM ai_conversation c ORDER BY c.updated_at DESC, c.id DESC")
     fun observeConversationCounts(): Flow<List<ConversationCount>>
     @Query("SELECT * FROM ai_conversation WHERE id = :id") fun observeConversation(id: Long): Flow<AiConversationEntity?>
+    @Query("SELECT * FROM ai_conversation WHERE id = :id") suspend fun conversation(id: Long): AiConversationEntity?
     @Query("SELECT * FROM ai_message WHERE conversation_id = :id ORDER BY id") fun observeMessages(id: Long): Flow<List<AiMessageEntity>>
     @Query("UPDATE ai_message SET content = :content, status = :status WHERE id = :id") suspend fun updateContent(id: Long, content: String, status: String)
     @Query("UPDATE ai_conversation SET updated_at = :at WHERE id = :id") suspend fun touchConversation(id: Long, at: Long)

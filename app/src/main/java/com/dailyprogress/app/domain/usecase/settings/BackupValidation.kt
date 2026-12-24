@@ -54,6 +54,8 @@ private fun MutableList<String>.checkNumbers(config: BackupConfig) {
 fun BackupData.problems(): List<String> = buildList {
     if (app != BackupData.APP) add("不是日拱一足的备份文件（应用标识是“$app”，应该是 ${BackupData.APP}）")
     if (schemaVersion != BackupData.SCHEMA_VERSION) add("这个版本的备份文件（版本 $schemaVersion）现在这个 App 读不了")
+    if (tombstones.any { it.key.isBlank() }) add("有删除标记的 key 是空的")
+    if (tombstones.map { it.key }.toSet().size != tombstones.size) add("删除标记里有重复的 key")
 
     checkIds("计划", plans.map { it.id })
     checkIds("计划版本", planRevisions.map { it.id })

@@ -27,7 +27,7 @@ class WorkspaceRepositoryImplTest {
 
     @Before fun setUp() {
         db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), AppDatabase::class.java).allowMainThreadQueries().build()
-        repo = WorkspaceRepositoryImpl(db.workspaceDao(), clock)
+        repo = WorkspaceRepositoryImpl(db.workspaceDao(), db.syncDao(), clock)
     }
     @After fun tearDown() { db.close() }
 

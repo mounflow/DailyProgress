@@ -8,6 +8,7 @@ import com.dailyprogress.app.ai.provider.OpenAiCompatAdapter
 import com.dailyprogress.app.data.db.AppDatabase
 import com.dailyprogress.app.data.export.BackupCodec
 import com.dailyprogress.app.data.export.BackupStoreImpl
+import com.dailyprogress.app.data.sync.LanSync
 import com.dailyprogress.app.data.prefs.AppSettingsRepositoryImpl
 import com.dailyprogress.app.data.repository.AiConfigRepositoryImpl
 import com.dailyprogress.app.data.security.ApiKeyCipher
@@ -40,6 +41,7 @@ import com.dailyprogress.app.domain.usecase.workspace.ObserveArtifactDetail
 import com.dailyprogress.app.domain.usecase.workspace.ObserveEntryDetail
 import com.dailyprogress.app.domain.usecase.workspace.ObserveWorkspace
 import com.dailyprogress.app.domain.usecase.settings.BackupUseCases
+import com.dailyprogress.app.domain.usecase.sync.SyncUseCases
 import com.dailyprogress.app.domain.usecase.today.ObserveDay
 import com.dailyprogress.app.domain.usecase.today.RecordProgress
 import com.dailyprogress.app.domain.usecase.ai.AttachmentSource
@@ -71,6 +73,7 @@ import com.dailyprogress.app.ui.settings.DataViewModel
 import com.dailyprogress.app.ui.settings.ProviderEditorViewModel
 import com.dailyprogress.app.ui.settings.SettingsViewModel
 import com.dailyprogress.app.ui.settings.TrashViewModel
+import com.dailyprogress.app.ui.sync.SyncViewModel
 import com.dailyprogress.app.ui.workspace.EntryEditorViewModel
 import com.dailyprogress.app.ui.workspace.RelatedViewModel
 import com.dailyprogress.app.ui.workspace.WorkspaceViewModel
@@ -97,11 +100,11 @@ class AppContainer(
     val aiService: AiService = aiService
 
     val planRepository: PlanRepository = PlanRepositoryImpl(database, clock)
-    val progressRepository: ProgressRepository = ProgressRepositoryImpl(database.progressDao(), clock)
-    val taskRepository: TaskRepository = TaskRepositoryImpl(database.taskDao(), clock)
-    val workspaceRepository: WorkspaceRepository = WorkspaceRepositoryImpl(database.workspaceDao(), clock)
-    val artifactRepository: ArtifactRepository = ArtifactRepositoryImpl(database.aiDao(), clock)
-    val conversationRepository: ConversationRepository = ConversationRepositoryImpl(database.aiDao())
+    val progressRepository: ProgressRepository = ProgressRepositoryImpl(database.progressDao(), database.planDao(), database.syncDao(), clock)
+    val taskRepository: TaskRepository = TaskRepositoryImpl(database.taskDao(), database.syncDao(), clock)
+    val workspaceRepository: WorkspaceRepository = WorkspaceRepositoryImpl(database.workspaceDao(), database.syncDao(), clock)
+    val artifactRepository: ArtifactRepository = ArtifactRepositoryImpl(database.aiDao(), database.syncDao(), clock)
+    val conversationRepository: ConversationRepository = ConversationRepositoryImpl(database.aiDao(), database.syncDao(), clock)
 
     val observeDay = ObserveDay(planRepository, taskRepository, computeDispatcher)
     val recordProgress = RecordProgress(progressRepository)
@@ -133,8 +136,11 @@ class AppContainer(
     val trashUseCases = TrashUseCases(workspaceRepository, artifactRepository, clock)
     fun trashViewModel(): TrashViewModel = TrashViewModel(trashUseCases)
 
-    val backupUseCases = BackupUseCases(BackupStoreImpl(database, clock), BackupCodec)
+    val backupStore = BackupStoreImpl(database, clock)
+    val backupUseCases = BackupUseCases(backupStore, BackupCodec)
+    val syncUseCases = SyncUseCases(LanSync(backupStore, BackupCodec, clock))
     fun dataViewModel(): DataViewModel = DataViewModel(backupUseCases, exportWorkspace)
+    fun syncViewModel(): SyncViewModel = SyncViewModel(syncUseCases)
     fun settingsViewModel(): SettingsViewModel = SettingsViewModel(aiConfigRepository)
     fun aiSettingsViewModel(): AiSettingsViewModel = AiSettingsViewModel(aiConfigRepository)
     fun chatViewModel(conversationId: Long?, start: ConversationStart?): ChatViewModel =

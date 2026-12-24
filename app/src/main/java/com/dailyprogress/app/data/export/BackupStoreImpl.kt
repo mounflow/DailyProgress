@@ -4,6 +4,7 @@ import androidx.room.withTransaction
 import com.dailyprogress.app.data.db.AppDatabase
 import com.dailyprogress.app.domain.repository.BackupStore
 import com.dailyprogress.app.model.BackupData
+import com.dailyprogress.app.model.BackupTombstone
 import java.time.Clock
 import java.time.Instant
 import java.time.temporal.ChronoUnit
@@ -17,6 +18,7 @@ class BackupStoreImpl(private val database: AppDatabase, private val clock: Cloc
         val task = database.taskDao()
         val workspace = database.workspaceDao()
         val ai = database.aiDao()
+        val sync = database.syncDao()
         return BackupData(
             app = BackupData.APP,
             schemaVersion = BackupData.SCHEMA_VERSION,
@@ -29,6 +31,7 @@ class BackupStoreImpl(private val database: AppDatabase, private val clock: Cloc
             artifacts = ai.allArtifacts().map { it.toBackup() },
             conversations = ai.allConversations().map { it.toBackup() },
             messages = ai.allMessages().map { it.toBackup() },
+            tombstones = sync.all().map { BackupTombstone(it.key, it.deletedAt) },
         )
     }
 
@@ -39,6 +42,8 @@ class BackupStoreImpl(private val database: AppDatabase, private val clock: Cloc
         val task = database.taskDao()
         val workspace = database.workspaceDao()
         val ai = database.aiDao()
+        val sync = database.syncDao()
+        sync.deleteAll()
         ai.deleteAllMessages()
         ai.deleteAllArtifacts()
         ai.deleteAllConversations()
@@ -56,5 +61,6 @@ class BackupStoreImpl(private val database: AppDatabase, private val clock: Cloc
         ai.insertMessages(data.messages.map { it.toEntity() })
         workspace.insertAll(data.entries.map { it.toEntity() })
         ai.insertArtifacts(data.artifacts.map { it.toEntity() })
+        sync.insertAll(data.tombstones.map { com.dailyprogress.app.data.db.entity.SyncTombstoneEntity(it.key, it.deletedAt) })
     }
 }

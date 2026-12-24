@@ -2,16 +2,19 @@ package com.dailyprogress.app.data.repository
 
 import com.dailyprogress.app.data.db.JsonLists
 import com.dailyprogress.app.data.db.dao.AiDao
+import com.dailyprogress.app.data.db.dao.SyncDao
+import com.dailyprogress.app.data.db.entity.SyncTombstoneEntity
 import com.dailyprogress.app.data.db.toDomain
 import com.dailyprogress.app.data.db.toEntity
 import com.dailyprogress.app.domain.model.Artifact
 import com.dailyprogress.app.domain.repository.ArtifactRepository
+import com.dailyprogress.app.domain.sync.SyncKeys
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import java.time.Clock
 import java.time.Instant
 
-class ArtifactRepositoryImpl(private val dao: AiDao, private val clock: Clock) : ArtifactRepository {
+class ArtifactRepositoryImpl(private val dao: AiDao, private val syncDao: SyncDao, private val clock: Clock) : ArtifactRepository {
     override fun observeArtifacts(): Flow<List<Artifact>> = dao.observeArtifacts().map { list -> list.map { it.toDomain() } }
     override fun observeTrash(): Flow<List<Artifact>> = dao.observeArtifactTrash().map { list -> list.map { it.toDomain() } }
     override fun observeArtifact(id: Long): Flow<Artifact?> = dao.observeArtifact(id).map { it?.toDomain() }
@@ -33,10 +36,28 @@ class ArtifactRepositoryImpl(private val dao: AiDao, private val clock: Clock) :
     }
 
     override suspend fun moveToTrash(id: Long) = dao.moveToTrash(id, clock.millis())
-    override suspend fun restore(id: Long) = dao.restoreArtifact(id)
-    override suspend fun destroy(id: Long) = dao.deleteArtifact(id)
-    override suspend fun destroyOlderThan(before: Instant): Int = dao.deleteArtifactsOlderThan(before.toEpochMilli())
-    override suspend fun destroyAllTrash(): Int = dao.deleteAllArtifactTrash()
+    override suspend fun restore(id: Long) = dao.restoreArtifact(id, clock.millis())
+
+    override suspend fun destroy(id: Long) {
+        val artifact = dao.getArtifact(id)
+        dao.deleteArtifact(id)
+        if (artifact != null) tombstone(SyncKeys.artifact(artifact.createdAt), clock.millis())
+    }
+
+    override suspend fun destroyOlderThan(before: Instant): Int {
+        val which = before.toEpochMilli()
+        val now = clock.millis()
+        dao.artifactTrashOlderThan(which).forEach { tombstone(SyncKeys.artifact(it.createdAt), now) }
+        return dao.deleteArtifactsOlderThan(which)
+    }
+
+    override suspend fun destroyAllTrash(): Int {
+        val now = clock.millis()
+        dao.allArtifactTrash().forEach { tombstone(SyncKeys.artifact(it.createdAt), now) }
+        return dao.deleteAllArtifactTrash()
+    }
+
+    private suspend fun tombstone(key: String, at: Long) = syncDao.upsert(SyncTombstoneEntity(key, at))
 }
 
 private fun String.trimWhitespace(): String = trim { it.isWhitespace() }
