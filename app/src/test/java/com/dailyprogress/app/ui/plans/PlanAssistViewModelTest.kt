@@ -87,7 +87,7 @@ class PlanAssistViewModelTest {
         // 发的是去掉前后空白的描述
         val request = ai.calls.single().first
         assertEquals(AiMode.PLAN, request.mode)
-        assertTrue(request.userText, request.userText.startsWith("想养成背单词的习惯\n"))
+        assertEquals("今天是 2026-12-21。\n想养成背单词的习惯\n只输出一份计划建议的 JSON 对象。", request.userText)
     }
 
     @Test fun `an unusable reply explains what to do`() = runTest(main.dispatcher) {

@@ -56,7 +56,7 @@ class DataEngine(
         val day = StatsCalculator.dayStats(today, today, histories, allTasks)
         val week = StatsCalculator.periodStats(today.minusDays((RECENT_DAYS - 1).toLong()), today, today, histories, allTasks)
         val lines = ArrayList<String>()
-        lines += "今天是 $today（${weekday(today)}）；可以查询全部数据，只能修改 $today 和之前 ${RECENT_DAYS - 1} 天（${windowStart()} 起）的数据，修改前需要用户确认。"
+        lines += "今天是 $today（${weekday(today)}）；可以查询全部数据，只能修改 $today 和之前 ${RECENT_DAYS - 1} 天（${windowStart()} 起）的数据；用户要求修改时直接调用工具，应用会在执行前让用户确认。"
         if (histories.isEmpty()) lines += "计划：还没有计划。"
         else {
             lines += "计划（${histories.size} 个）："
@@ -141,27 +141,27 @@ class DataEngine(
             """{"type":"object","properties":{"id":{"type":"integer","description":"成果编号"}},"required":["id"]}""",
         ),
         ToolSpec(
-            "save_entry", "新建一条记录（日期是现在）。需要用户确认。",
+            "save_entry", "新建一条记录（日期是现在）。应用会在保存前让用户确认。",
             """{"type":"object","properties":{"title":{"type":"string","description":"标题，可省"},"content":{"type":"string","description":"正文"},"category":{"type":"string","description":"分类，可省"},"tags":{"type":"array","items":{"type":"string"},"description":"标签，可省"}},"required":["content"]}""",
         ),
         ToolSpec(
-            "edit_entry", "修改一条最近 7 天内创建的记录，只改传了的字段。需要用户确认。",
+            "edit_entry", "修改一条最近 7 天内创建的记录，只改传了的字段。应用会在修改前让用户确认。",
             """{"type":"object","properties":{"id":{"type":"integer","description":"记录编号"},"title":{"type":"string"},"content":{"type":"string"},"category":{"type":"string"},"tags":{"type":"array","items":{"type":"string"}}},"required":["id"]}""",
         ),
         ToolSpec(
-            "trash_entry", "把一条最近 7 天内创建的记录移到回收站（可在回收站恢复）。需要用户确认。",
+            "trash_entry", "把一条最近 7 天内创建的记录移到回收站（可在回收站恢复）。应用会在删除前让用户确认。",
             """{"type":"object","properties":{"id":{"type":"integer","description":"记录编号"}},"required":["id"]}""",
         ),
         ToolSpec(
-            "record_progress", "给某个计划在某天（默认今天，只能是最近 7 天内）记录进度、打卡，或者清除该天记录。需要用户确认。",
+            "record_progress", "给某个计划在某天（默认今天，只能是最近 7 天内）记录进度、打卡，或者清除该天记录。应用会在记录前让用户确认。",
             """{"type":"object","properties":{"planId":{"type":"integer","description":"计划编号"},"date":{"type":"string","description":"日期 YYYY-MM-DD，可省默认为今天"},"value":{"type":"number","description":"记录的数量或时长；仅打卡的计划不传"},"clear":{"type":"boolean","description":"true 表示清除这一天的记录"}},"required":["planId"]}""",
         ),
         ToolSpec(
-            "add_task", "在某天（默认今天，只能是最近 7 天内）加一个临时任务。需要用户确认。",
+            "add_task", "在某天（默认今天，只能是最近 7 天内）加一个临时任务。应用会在添加前让用户确认。",
             """{"type":"object","properties":{"title":{"type":"string","description":"任务内容"},"date":{"type":"string","description":"日期 YYYY-MM-DD，可省默认为今天"}},"required":["title"]}""",
         ),
         ToolSpec(
-            "set_task_done", "把最近 7 天内的一个临时任务标为已完成或未完成。需要用户确认。",
+            "set_task_done", "把最近 7 天内的一个临时任务标为已完成或未完成。应用会在修改前让用户确认。",
             """{"type":"object","properties":{"taskId":{"type":"integer","description":"任务编号"},"done":{"type":"boolean","description":"true 完成，false 未完成"}},"required":["taskId","done"]}""",
         ),
     )

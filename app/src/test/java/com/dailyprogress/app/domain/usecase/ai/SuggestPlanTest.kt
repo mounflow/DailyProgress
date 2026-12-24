@@ -48,7 +48,7 @@ class SuggestPlanTest {
             assertEquals("从小处开始", advice.rationale)
             val request = ai.calls.single().first
             assertEquals(AiMode.PLAN, request.mode)
-            assertEquals("我想养成背单词的习惯\n只输出一份计划建议的 JSON 对象。", request.userText)
+            assertEquals("今天是 2026-12-21。\n我想养成背单词的习惯\n只输出一份计划建议的 JSON 对象。", request.userText)
             assertTrue(request.context.isEmpty() && request.history.isEmpty())
             // 模型写得不规整：枚举不分大小写，星期只要 1 到 7 的，空的截止日期和单位当没有，前后空白去掉
             ai.text("""{"title":" 拉伸 ","scheduleType":"weekly_days","weekDays":[1,9,3,0],"timesPerWeek":4,"valueType":"none","unit":"","endDate":"","targetValue":5}""")
@@ -59,11 +59,19 @@ class SuggestPlanTest {
                 PlanInput("游泳", ScheduleType.WEEKLY_TIMES, timesPerWeek = 3, valueType = ValueType.DURATION, targetValue = 30.0, endDate = d("2027-06-30"), totalTarget = 600.0),
                 container.suggestPlan.suggest("想学游泳").input,
             )
-            // 没截止日期却给了阶段总量：忽略阶段总量，其余照用，不再重试
+            // 没截止日期却给了阶段总量：先带着纠正说明重试一次，第二次补上截止日期就能保留总量
+            ai.text("""{"title":"半马","scheduleType":"DAILY","valueType":"DURATION","targetValue":10,"totalTarget":840}""")
+            ai.text("""{"title":"半马","scheduleType":"DAILY","valueType":"DURATION","targetValue":10,"endDate":"2027-06-30","totalTarget":840}""")
+            val withEnd = container.suggestPlan.suggest("想跑半马").input
+            assertEquals(PlanInput("半马", ScheduleType.DAILY, valueType = ValueType.DURATION, targetValue = 10.0, endDate = d("2027-06-30"), totalTarget = 840.0), withEnd)
+            val correction = ai.calls[4].first.userText
+            assertTrue(correction, correction.contains("totalTarget") && correction.contains("endDate"))
+            // 第二次还是没截止日期：忽略阶段总量，其余照用，不因此报错
+            ai.text("""{"title":"半马","scheduleType":"DAILY","valueType":"DURATION","targetValue":10,"totalTarget":840}""")
             ai.text("""{"title":"半马","scheduleType":"DAILY","valueType":"DURATION","targetValue":10,"totalTarget":840}""")
             val noEnd = container.suggestPlan.suggest("想跑半马").input
             assertEquals(PlanInput("半马", ScheduleType.DAILY, valueType = ValueType.DURATION, targetValue = 10.0), noEnd)
-            assertEquals(4, ai.calls.size)
+            assertEquals(7, ai.calls.size)
         } finally {
             container.close()
         }
