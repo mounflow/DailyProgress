@@ -62,16 +62,34 @@ class SyncViewModelTest {
         assertEquals(SyncPhase.DONE, vm.uiState.value.phase)
     }
 
-    @Test fun `join parses address and uppercases the code`() = runTest(main.dispatcher) {
+    @Test fun `join asks for confirmation, then parses address and uppercases the code`() = runTest(main.dispatcher) {
         val vm = vm()
         vm.chooseJoin()
         vm.onAddressChange(" 192.168.1.8:43210 ")
         vm.onCodeInputChange("k7m2p9qx")
         vm.startJoin()
+        assertTrue(vm.uiState.value.confirmJoin)
+        assertEquals(0, peer.joinCalls)                     // 还没确认，不能连
+        vm.confirmJoin()
         advanceUntilIdle()
+        assertEquals(false, vm.uiState.value.confirmJoin)
         assertEquals(Triple("192.168.1.8", 43210, "K7M2P9QX"), peer.lastJoin)
         assertEquals(SyncPhase.DONE, vm.uiState.value.phase)
         assertEquals(SyncSummary(2, 1, 1), vm.uiState.value.summary)
+    }
+
+    @Test fun `cancelling the confirmation does nothing`() = runTest(main.dispatcher) {
+        val vm = vm()
+        vm.chooseJoin()
+        vm.onAddressChange("192.168.1.8:43210")
+        vm.onCodeInputChange("K7M2P9QX")
+        vm.startJoin()
+        assertTrue(vm.uiState.value.confirmJoin)
+        vm.cancelJoin()
+        advanceUntilIdle()
+        assertEquals(false, vm.uiState.value.confirmJoin)
+        assertEquals(SyncPhase.IDLE, vm.uiState.value.phase)
+        assertEquals(0, peer.joinCalls)
     }
 
     @Test fun `bad address and bad result are reported without calling the peer`() = runTest(main.dispatcher) {
@@ -80,6 +98,7 @@ class SyncViewModelTest {
         vm.onAddressChange("192.168.1.8")
         vm.onCodeInputChange("K7M2P9QX")
         vm.startJoin()
+        vm.confirmJoin()
         advanceUntilIdle()
         assertEquals(SyncPhase.FAILED, vm.uiState.value.phase)
         assertEquals(SyncProblem.BAD_ADDRESS, vm.uiState.value.problem)
@@ -88,11 +107,24 @@ class SyncViewModelTest {
         peer.joinOutcome = SyncOutcome.Failed(SyncProblem.UNREACHABLE)
         vm.onAddressChange("192.168.1.8:43210")
         vm.startJoin()
+        vm.confirmJoin()
         advanceUntilIdle()
         assertEquals(SyncPhase.FAILED, vm.uiState.value.phase)
         assertEquals(SyncProblem.UNREACHABLE, vm.uiState.value.problem)
         assertNull(vm.uiState.value.summary)
         assertEquals(1, peer.joinCalls)
+    }
+
+    @Test fun `missing address or code is reported before asking`() = runTest(main.dispatcher) {
+        val vm = vm()
+        vm.chooseJoin()
+        vm.startJoin()
+        assertEquals(SyncProblem.BAD_ADDRESS, vm.uiState.value.problem)
+        assertEquals(false, vm.uiState.value.confirmJoin)
+        vm.onAddressChange("192.168.1.8:43210")
+        vm.startJoin()
+        assertEquals(SyncProblem.BAD_CODE, vm.uiState.value.problem)
+        assertEquals(false, vm.uiState.value.confirmJoin)
     }
 
     @Test fun `reset cancels a waiting host and clears state`() = runTest(main.dispatcher) {

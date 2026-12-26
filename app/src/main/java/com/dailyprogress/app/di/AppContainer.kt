@@ -138,7 +138,7 @@ class AppContainer(
 
     val backupStore = BackupStoreImpl(database, clock)
     val backupUseCases = BackupUseCases(backupStore, BackupCodec)
-    val syncUseCases = SyncUseCases(LanSync(backupStore, BackupCodec, clock))
+    val syncUseCases = SyncUseCases(LanSync(backupStore, BackupCodec))
     fun dataViewModel(): DataViewModel = DataViewModel(backupUseCases, exportWorkspace)
     fun syncViewModel(): SyncViewModel = SyncViewModel(syncUseCases)
     fun settingsViewModel(): SettingsViewModel = SettingsViewModel(aiConfigRepository)

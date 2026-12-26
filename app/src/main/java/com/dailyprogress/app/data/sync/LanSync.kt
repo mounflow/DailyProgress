@@ -3,7 +3,6 @@ package com.dailyprogress.app.data.sync
 import com.dailyprogress.app.domain.repository.BackupFormat
 import com.dailyprogress.app.domain.repository.BackupStore
 import com.dailyprogress.app.domain.repository.SyncPeer
-import com.dailyprogress.app.domain.sync.SyncMerger
 import com.dailyprogress.app.domain.sync.SyncOutcome
 import com.dailyprogress.app.domain.sync.SyncProblem
 import com.dailyprogress.app.domain.sync.SyncSummary
@@ -27,10 +26,6 @@ import java.net.Socket
 import java.net.SocketTimeoutException
 import java.security.MessageDigest
 import java.security.SecureRandom
-import java.time.Clock
-import java.time.Instant
-import java.time.format.DateTimeFormatter
-import java.time.temporal.ChronoUnit
 import java.util.Base64
 import javax.crypto.Cipher
 import javax.crypto.Mac
@@ -40,15 +35,14 @@ import javax.crypto.spec.PBEKeySpec
 import javax.crypto.spec.SecretKeySpec
 
 /**
- * 同一 Wi-Fi 下两台手机直接同步（架构 §11.1）。
- * 走的还是备份文件的 JSON（和导出/导入同一个格式），只是外面包了一层 AES-GCM：密钥由配对码推出来，
+ * 同一 Wi-Fi 下两台手机直接同步（架构 §11.1）。直接覆盖，不合并：
+ * 「让另一台手机连我」的是数据来源，连上来的人拿到它后替换本机全部用户数据。
+ * 走的是备份文件的 JSON（和导出/导入同一个格式），外面包了一层 AES-GCM：密钥由配对码推出来，
  * 配对码本身不传输（请求头里带的是它的 HMAC，对方用来核对）。
- * 接收方把两边数据用 [SyncMerger] 合并、写回本机，再把合并结果交还给发起方；发起方替换本机数据。
  */
 class LanSync(
     private val store: BackupStore,
     private val format: BackupFormat,
-    private val clock: Clock,
     private val maxBytes: Int = BackupUseCases.MAX_FILE_BYTES,
 ) : SyncPeer {
     override fun localAddresses(): List<String> {
@@ -73,6 +67,7 @@ class LanSync(
         return buildString { repeat(8) { append(chars[random.nextInt(chars.length)]) } }
     }
 
+    /** 数据来源：等另一台手机连上来，校验配对码后把本机数据加密发过去；本机数据不变 */
     override suspend fun host(code: String, onListening: (port: Int) -> Unit): SyncOutcome = withContext(Dispatchers.IO) {
         val normalized = code.trim().uppercase()
         val server = try {
@@ -132,43 +127,22 @@ class LanSync(
             runCatching { writeResponse(out, 403, EMPTY) }
             return null
         }
-        val remote = try {
-            val json = decrypt(code, request.body) ?: error("decrypt")
-            val data = format.decode(json) ?: error("decode")
-            if (data.problems().isNotEmpty()) error("invalid")
-            data
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            runCatching { writeResponse(out, 400, EMPTY) }
-            return null
-        }
-        val merged = try {
-            val local = store.readAll()
-            val result = SyncMerger.merge(local, remote, exportedAt())
-            store.replaceAll(result)
-            result
+        val local = try {
+            store.readAll()
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
             runCatching { writeResponse(out, 500, EMPTY) }
             return SyncOutcome.Failed(SyncProblem.FAILED)
         }
-        val payload = encrypt(code, format.encode(merged))
+        val payload = encrypt(code, format.encode(local))
         runCatching { writeResponse(out, 200, payload) }
-        return SyncOutcome.Done(summary(merged))
+        return SyncOutcome.Done(summary(local))
     }
 
+    /** 被覆盖的一方：连到对方，拿到对方的数据后替换本机全部用户数据 */
     override suspend fun join(host: String, port: Int, code: String): SyncOutcome = withContext(Dispatchers.IO) {
         val normalized = code.trim().uppercase()
-        val local = try {
-            store.readAll()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            return@withContext SyncOutcome.Failed(SyncProblem.FAILED)
-        }
-        val body = encrypt(normalized, format.encode(local))
         val socket = try {
             Socket().apply {
                 connect(InetSocketAddress(host, port), CONNECT_TIMEOUT_MS)
@@ -186,17 +160,15 @@ class LanSync(
                     append("POST /sync HTTP/1.1\r\n")
                     append("Host: ").append(host).append("\r\n")
                     append("X-Sync-Auth: ").append(authToken(normalized)).append("\r\n")
-                    append("Content-Type: application/octet-stream\r\n")
-                    append("Content-Length: ").append(body.size).append("\r\n")
+                    append("Content-Length: 0\r\n")
                     append("Connection: close\r\n\r\n")
                 }
                 out.write(head.toByteArray(Charsets.US_ASCII))
-                out.write(body)
                 out.flush()
                 val response = readResponse(client.getInputStream()) ?: return@withContext SyncOutcome.Failed(SyncProblem.UNREACHABLE)
                 when (response.status) {
                     200 -> {
-                        val merged = try {
+                        val remote = try {
                             val json = decrypt(normalized, response.body) ?: error("decrypt")
                             val data = format.decode(json) ?: error("decode")
                             if (data.problems().isNotEmpty()) error("invalid")
@@ -207,13 +179,13 @@ class LanSync(
                             return@withContext SyncOutcome.Failed(SyncProblem.BAD_DATA)
                         }
                         try {
-                            store.replaceAll(merged)
+                            store.replaceAll(remote)
                         } catch (e: CancellationException) {
                             throw e
                         } catch (_: Exception) {
                             return@withContext SyncOutcome.Failed(SyncProblem.FAILED)
                         }
-                        SyncOutcome.Done(summary(merged))
+                        SyncOutcome.Done(summary(remote))
                     }
                     403 -> SyncOutcome.Failed(SyncProblem.BAD_CODE)
                     400 -> SyncOutcome.Failed(SyncProblem.BAD_DATA)
@@ -227,7 +199,7 @@ class LanSync(
         }
     }
 
-    private data class Request(val method: String, val path: String, val auth: String, val body: ByteArray)
+    private data class Request(val method: String, val path: String, val auth: String)
     private data class Response(val status: Int, val body: ByteArray)
 
     private fun readRequest(input: InputStream): Request? {
@@ -236,7 +208,7 @@ class LanSync(
         val parts = first.split(' ')
         if (parts.size < 2) return null
         var auth = ""
-        var length = -1
+        var length = 0
         while (true) {
             val line = readLine(stream) ?: return null
             if (line.isEmpty()) break
@@ -249,9 +221,8 @@ class LanSync(
                 "content-length" -> length = value.toIntOrNull() ?: -1
             }
         }
-        if (length !in 1..maxBytes) return null
-        val body = readExact(stream, length) ?: return null
-        return Request(parts[0].uppercase(), parts[1], auth, body)
+        if (length != 0) return null
+        return Request(parts[0].uppercase(), parts[1], auth)
     }
 
     private fun readResponse(input: InputStream): Response? {
@@ -307,9 +278,6 @@ class LanSync(
         if (body.isNotEmpty()) out.write(body)
         out.flush()
     }
-
-    private fun exportedAt(): String =
-        DateTimeFormatter.ISO_OFFSET_DATE_TIME.format(Instant.now(clock).atZone(clock.zone).truncatedTo(ChronoUnit.SECONDS))
 
     private fun summary(data: BackupData) = SyncSummary(
         plans = data.plans.size,

@@ -25,11 +25,12 @@ data class SyncUiState(
     val codeInput: String = "",            // join：输入的配对码
     val summary: SyncSummary? = null,
     val problem: SyncProblem? = null,
+    val confirmJoin: Boolean = false,     // 正在问“用对方的数据覆盖这台手机？”
 )
 
 /**
- * 手机间同步（同一 Wi-Fi 下两台手机合并数据）。
- * 一台点「让另一台手机连我」等着，另一台填地址和配对码连过来；合并结果两边一样。
+ * 手机间同步（同一 Wi-Fi 下直接覆盖）。
+ * 一台点「让另一台手机连我」当数据来源等着，另一台填地址和配对码连过来，确认后用对方的数据覆盖本机。
  */
 class SyncViewModel(private val sync: SyncUseCases) : ViewModel() {
     private val _uiState = MutableStateFlow(SyncUiState())
@@ -65,10 +66,28 @@ class SyncViewModel(private val sync: SyncUseCases) : ViewModel() {
 
     fun onCodeInputChange(value: String) = _uiState.update { it.copy(codeInput = value) }
 
+    /** 点“开始同步”：地址或配对码没填先报错；填好了先问一句“覆盖这台手机？”，确认了才连 */
     fun startJoin() {
         val state = _uiState.value
         if (state.phase == SyncPhase.SYNCING) return
-        _uiState.update { it.copy(phase = SyncPhase.SYNCING, summary = null, problem = null) }
+        if (state.address.isBlank()) {
+            _uiState.update { it.copy(phase = SyncPhase.FAILED, problem = SyncProblem.BAD_ADDRESS, summary = null) }
+            return
+        }
+        if (state.codeInput.isBlank()) {
+            _uiState.update { it.copy(phase = SyncPhase.FAILED, problem = SyncProblem.BAD_CODE, summary = null) }
+            return
+        }
+        _uiState.update { it.copy(confirmJoin = true, summary = null, problem = null) }
+    }
+
+    fun cancelJoin() = _uiState.update { it.copy(confirmJoin = false) }
+
+    /** 确认覆盖以后再连对方 */
+    fun confirmJoin() {
+        val state = _uiState.value
+        if (!state.confirmJoin || state.phase == SyncPhase.SYNCING) return
+        _uiState.update { it.copy(confirmJoin = false, phase = SyncPhase.SYNCING, summary = null, problem = null) }
         job = viewModelScope.launch {
             finish(sync.join(state.address, state.codeInput))
         }

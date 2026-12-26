@@ -26,15 +26,12 @@ class SyncScreenTest {
     @get:Rule val compose = createComposeRule()
 
     private class Recorder {
-        var back = 0; var host = 0; var join = 0; var address = ""; var code = ""; var submit = 0
+        var back = 0; var host = 0; var join = 0; var address = ""; var code = ""; var submit = 0; var confirmJoin = 0; var cancelJoin = 0
         fun actions() = SyncActions(
             onBack = { back++ }, onStartHost = { host++ }, onChooseJoin = { join++ },
             onAddressChange = { address = it }, onCodeInputChange = { code = it }, onStartJoin = { submit++ },
+            onConfirmJoin = { confirmJoin++ }, onCancelJoin = { cancelJoin++ },
         )
-    }
-
-    private fun show(recorder: Recorder = Recorder()) {
-        compose.setContent { DailyProgressTheme { SyncContent(SyncUiState(), recorder.actions()) } }
     }
 
     private fun show(state: SyncUiState, recorder: Recorder = Recorder()) {
@@ -46,6 +43,8 @@ class SyncScreenTest {
         compose.setContent { DailyProgressTheme { SyncContent(SyncUiState(), r.actions()) } }
         compose.onNodeWithTag("page-sync").assertExists()
         compose.onNodeWithText("手机间同步").assertIsDisplayed()
+        compose.onNodeWithText("这台手机作为数据来源，用这台的数据覆盖另一台").assertIsDisplayed()
+        compose.onNodeWithText("用另一台手机的数据覆盖这台（会先确认）").assertIsDisplayed()
         compose.onNodeWithTag("sync-host-start").performClick()
         compose.onNodeWithTag("sync-join-start").performClick()
         assertEquals(1, r.host)
@@ -70,11 +69,25 @@ class SyncScreenTest {
 
     @Test fun `done shows the summary and can finish`() {
         val r = Recorder()
-        show(SyncUiState(role = SyncRole.HOST, phase = SyncPhase.DONE, summary = SyncSummary(3, 2, 1)), r)
-        compose.onNodeWithTag("sync-done-title").assertIsDisplayed()
+        show(SyncUiState(role = SyncRole.JOIN, phase = SyncPhase.DONE, summary = SyncSummary(3, 2, 1)), r)
+        compose.onNodeWithText("同步完成，这台手机已用对方的数据覆盖").assertIsDisplayed()
         compose.onNodeWithText("计划 3 个 · 记录 2 条 · 对话 1 个").assertIsDisplayed()
         compose.onNodeWithTag("sync-done").performClick()
         assertEquals(1, r.back)
+    }
+
+    @Test fun `host done says the other phone was overwritten`() {
+        show(SyncUiState(role = SyncRole.HOST, phase = SyncPhase.DONE, summary = SyncSummary(3, 2, 1)))
+        compose.onNodeWithText("同步完成，对方手机已用这台手机的数据覆盖").assertIsDisplayed()
+    }
+
+    @Test fun `confirming overwrite dialog`() {
+        val r = Recorder()
+        show(SyncUiState(role = SyncRole.JOIN, phase = SyncPhase.IDLE, address = "192.168.1.5:18765", codeInput = "K7M2P9QX", confirmJoin = true), r)
+        compose.onNodeWithText("用对方的数据覆盖这台手机？").assertIsDisplayed()
+        compose.onNodeWithText("覆盖").performClick()
+        assertEquals(1, r.confirmJoin)
+        compose.onNodeWithText("取消").assertExists()
     }
 
     @Test fun `join needs address and code and shows problems`() {
