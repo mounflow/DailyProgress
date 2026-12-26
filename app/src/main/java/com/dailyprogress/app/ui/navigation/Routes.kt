@@ -22,7 +22,7 @@ object Routes {
     const val TRASH = "settings/recycle-bin"              // 回收站
     const val SETTINGS = "settings"
     const val SETTINGS_DATA = "settings/data"              // 数据：导出、导入、回收站
-    const val SETTINGS_SYNC = "settings/sync"              // 手机间同步：同一 Wi-Fi 下合并数据
+    const val SETTINGS_SYNC = "settings/sync"              // 手机间同步：同一 Wi-Fi 下直接覆盖
     const val SETTINGS_AI = "settings/ai"                  // AI 服务：当前模型、服务商、关键词开关
     const val AI_PROVIDER = "settings/ai/provider?id={id}" // 编辑服务商；id 缺省 -1 表示新增
     const val SETTINGS_ABOUT = "settings/about"

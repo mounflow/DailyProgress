@@ -95,7 +95,7 @@ fun SyncScreen(viewModel: SyncViewModel, onBack: () -> Unit) {
     )
 }
 
-/** 手机间同步（放在设置 → 数据下面）：同一 Wi-Fi 下两台手机直接合并数据 */
+/** 手机间同步（放在设置 → 数据下面）：同一 Wi-Fi 下两台手机直接覆盖数据 */
 @Composable
 fun SyncContent(state: SyncUiState, actions: SyncActions) {
     val scheme = MaterialTheme.colorScheme

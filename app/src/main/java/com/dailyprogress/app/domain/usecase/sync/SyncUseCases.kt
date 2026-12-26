@@ -4,7 +4,7 @@ import com.dailyprogress.app.domain.repository.SyncPeer
 import com.dailyprogress.app.domain.sync.SyncOutcome
 import com.dailyprogress.app.domain.sync.SyncProblem
 
-/** 手机间同步（同一 Wi-Fi 下两台手机直接合并数据）。界面上的一行地址拆成主机和端口 */
+/** 手机间同步（同一 Wi-Fi 下两台手机直接覆盖数据）。界面上的一行地址拆成主机和端口 */
 class SyncUseCases(private val peer: SyncPeer) {
     fun localAddresses(): List<String> = peer.localAddresses()
     fun newCode(): String = peer.newCode()

@@ -129,7 +129,7 @@ fun DataContent(state: DataUiState, actions: DataActions) {
                 Hairline()
                 DataRow("导入数据", "用备份文件换掉现在的全部数据", "data-import", !state.busy, actions.onImport)
                 Hairline()
-                DataRow("手机间同步", "两台手机连同一个 Wi-Fi，合并彼此的数据", "data-sync", !state.busy, actions.onOpenSync)
+                DataRow("手机间同步", "两台手机连同一个 Wi-Fi，直接覆盖，先确认", "data-sync", !state.busy, actions.onOpenSync)
                 Hairline()
                 DataRow("回收站", "删掉的记录和成果保留 30 天", "data-trash", !state.busy, actions.onOpenTrash)
             }
